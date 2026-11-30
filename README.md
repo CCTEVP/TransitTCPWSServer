@@ -1,77 +1,61 @@
-# Transit TCP WebSocket Server
+# Transit TCP → WebSocket bridge
 
-This project bridges GOVI/NDOV realtime ZeroMQ feeds to browser clients over WebSocket.
+Turns the NDOV/GOVI realtime ZeroMQ feeds into four simple display commands for one
+tram stop (Beurs, Rotterdam by default) and pushes them to browsers over WebSocket.
+A display page plays a video per state; an operator dashboard shows what the server
+sees.
 
-## What it does
+## Architecture
 
-- Connects to an external ZeroMQ TCP feed (example: `tcp://pubsub.besteffort.ndovloket.nl:7658`)
-- Subscribes to one or more topic prefixes (example: `/RIG/KV15messages,/RIG/KV17cvlinfo,/RIG/KV6posinfo`)
-- Broadcasts only derived RET state commands to connected content WebSocket clients
-- Serves the status dashboard at `/` (legacy `/status` and `/dashboard/status` redirect here)
-- Serves the display client at `/content`
-- Serves status JSON at `/api/status`
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/transit-architecture.dark.svg">
+  <img alt="Architecture: NDOV RIG and GOVI KV8 feeds over ZeroMQ into the Node.js server (feed subscribers, message parsing, upcoming forecasts, RET state engine), which pushes RET commands through the WebSocket hub to the display player (/content) and the status dashboard (/control); the HTTP server serves both pages and /api/status." src="docs/architecture/transit-architecture.light.svg" width="760">
+</picture>
 
-## Source specs used
+Everything inside the frame is one Node.js process (`src/server.js`), the same locally
+and on Cloud Run. Solid arrows are data flow; dashed arrows are page loads.
+Interactive version with links to the source lines: download
+[`docs/architecture/transit-architecture.html`](docs/architecture/transit-architecture.html)
+and open it in a browser. The diagram was made with [archify](https://github.com/tt-a1i/archify);
+see [Updating the diagram](#updating-the-diagram).
 
-From GOVI realtime info:
+### From a passing tram to a display command
 
-- BISON feed endpoint: `tcp://pubsub.besteffort.ndovloket.nl:7658`
-- Subscription is topic-prefix based (envelope prefix), e.g. `/ARR/` or `/ARR/KV6posinfo`
-- The transport is ZeroMQ PUB/SUB over TCP
+1. **Feed subscribers** hold one ZeroMQ SUB socket per feed: RIG (KV6/KV17 vehicle
+   events) and GOVI KV8 (expected arrival times). Each frame is gunzipped and dropped
+   unless it mentions a tracked stop (`USERSTOPCODES`, `GOVI_USERSTOPCODES`).
+2. **Message parsing** turns RIG XML into stop events (filtered by stop and line,
+   `LINEPLANNINGNUMBERS`) and GOVI rows into per-vehicle ETA forecasts.
+3. **Upcoming forecasts** keeps the expected vehicles per stop, in memory only.
+4. The **RET state engine** decides the stop's state:
+   - a forecast with command ETA at or below `ARRIVING_ETA_SEC` gives
+     `RET_TRAIN_ARRIVING_15S` and starts a countdown to `RET_TRAIN_ARRIVED`;
+   - RIG `ARRIVAL`/`ONSTOP` gives `RET_TRAIN_ARRIVED`, `DEPARTURE` gives `RET_TRAIN_DEPARTED`;
+   - `RET_NO_TRAIN` follows a departure after `NO_TRAIN_AFTER_DEPARTURE_MS`, or startup
+     after `NO_TRAIN_INITIAL_DELAY_MS` when nothing has happened yet.
+   A one-second loop re-checks the cached forecasts so ARRIVING also fires between frames.
+5. The **WebSocket hub** sends each command to every connected client.
 
-Reference: https://govi.nu/realtime.html
+### Display commands
 
-## Setup
+| Command | Meaning | Display v4 |
+|---|---|---|
+| `RET_NO_TRAIN` | No tram expected soon | idle video |
+| `RET_TRAIN_ARRIVING_15S` | Next tram is about to arrive | arriving video + 10 s countdown |
+| `RET_TRAIN_ARRIVED` | Tram at the stop | arrived video |
+| `RET_TRAIN_DEPARTED` | Tram left | departed video |
 
-1. Install dependencies:
+### Endpoints
 
-```bash
-npm install
-```
+| Path | Type | Used by |
+|---|---|---|
+| `/` | page | status dashboard (`/status`, `/dashboard/status` redirect here) |
+| `/content` | page | display player (`public/content/transit/v4`) |
+| `/api/status` | JSON | dashboard: feed state, counters, upcoming vehicles, clients |
+| `ws://…/content` | WebSocket | displays: minimal commands, deduplicated |
+| `ws://…/control` | WebSocket | dashboard: full commands, feed rows, client events |
 
-2. Create your env file:
-
-```bash
-copy .env.example .env
-```
-
-3. Edit `.env` values, especially `ZMQ_TOPICS`.
-
-4. Start server:
-
-```bash
-npm start
-```
-
-5. Open:
-
-- Status dashboard: http://localhost:8282
-- Display client: http://localhost:8282/content
-
-## Environment variables
-
-- `ZMQ_ENDPOINT`: ZeroMQ source endpoint
-- `ZMQ_TOPICS`: comma-separated topic prefixes
-- `ROTTERDAM_TOPIC_PREFIX`: topic prefix for RET command derivation
-- `PORT`: HTTP/WebSocket server port
-- `MAX_PAYLOAD_BYTES`: drops very large payloads before broadcasting
-
-## Status and monitoring
-
-- Status page: `http://localhost:8282`
-- Display client: `http://localhost:8282/content`
-- Status API: `http://localhost:8282/api/status`
-
-The status API includes:
-
-- ZeroMQ upstream state (`initializing`, `connected`, `error`)
-- last message time and total/dropped message counters
-- list of connected WebSocket clients and client metadata
-
-## Message shape sent to browser
-
-**Content channel** (`/content`) commands are minimal — display clients only need
-`type` and `command`. `vehiclenumber` is included when known for deduplication:
+A new `/content` client receives the last command immediately. Its messages look like:
 
 ```json
 {
@@ -83,46 +67,91 @@ The status API includes:
 }
 ```
 
-**Control channel** (dashboard TCP activity) still receives full command payloads
-including `entity` and `data`, plus `transit-update` feed rows.
+`/control` receives the same commands with their `entity` and `data`, plus
+`transit-update` feed rows and `ws-event` messages. Both channels get a JSON
+`heartbeat` every `WS_PING_INTERVAL_MS`.
 
-For Rotterdam topics (`/RIG/`), only these derived train-state commands
-are broadcast (`protocol: "RET"`):
+## Clients and server selection
 
-- `RET_NO_TRAIN`
-- `RET_TRAIN_ARRIVING_15S`
-- `RET_TRAIN_ARRIVED`
-- `RET_TRAIN_DEPARTED`
+Clients choose their server from the page address:
 
-## Notes
+| Address | Connects to |
+|---|---|
+| no `?server=` | pages served by this server: the same server. Standalone pages: local when opened from a file or `localhost`, Cloud Run otherwise |
+| `?server=local` | `ws://localhost:8282` |
+| `?server=remote` | the Cloud Run service (`SERVER_PRESETS.remote` in each `app.js`) |
+| `?server=host:port` or a full URL | that server |
 
-- GOVI fair-use indicates a limit of one connection per datastream per consumer.
-- If `payloadText` is not useful for your message type, decode `payloadBase64` in your client.
+Example: `http://localhost:8282/content/?server=remote` shows the remote server's state
+on a locally served display. The standalone clients (v1 inspector, v2 images, v3 videos)
+live in the [TransitWSClient](https://github.com/CCTEVP/TransitWSClient) repository and
+connect to `/content` the same way.
 
-## Development checks
+## Run locally
 
 ```bash
-npm test        # unit tests (server helpers + display playback), no network
-npm run lint    # ESLint: undefined variables, unused values
+npm install
+copy .env.example .env      # then adjust stops, lines, timings
+npm start                   # or: npm run dev (restarts on change)
 ```
 
-Tests stub the `zeromq` module, so they run on any OS. Running the service itself
-on Windows needs Docker: the prebuilt `zeromq` binary crashes there when a socket
-is created.
+Open http://localhost:8282 (dashboard) and http://localhost:8282/content (display).
+
+If the `zeromq` native module crashes on your machine, run the service in Docker:
 
 ```bash
 docker build -t transit-tcp-ws-server:local .
 docker run --rm -p 8282:8282 --env-file .env transit-tcp-ws-server:local
 ```
 
-Note: `docker --env-file` keeps quotes, so `LINEPLANNINGNUMBERS="1###"` in `.env`
-reaches the server with the quotes included. Use `LINEPLANNINGNUMBERS=1###` there,
-or use `scripts/run-replay.js`, which parses `.env` with dotenv.
+`docker --env-file` keeps quotes, so write `LINEPLANNINGNUMBERS=1###` (no quotes) in the
+file you pass to Docker.
+
+## Configuration
+
+Set in `.env` locally and in `cloudbuild.yaml` substitutions for Cloud Run.
+
+| Variable | Code default | Purpose |
+|---|---|---|
+| `PORT` | `8282` | HTTP and WebSocket port |
+| `ZMQ_ENDPOINT` | `tcp://pubsub.besteffort.ndovloket.nl:7658` | RIG feed |
+| `ZMQ_TOPICS` | `/RIG/KV17cvlinfo,/RIG/KV6posinfo` | RIG topic prefixes |
+| `ZMQ_TURBO_ENABLED` | `true` | use the GOVI KV8 feed |
+| `ZMQ_TURBO_ENDPOINT` | `tcp://pubsub.besteffort.ndovloket.nl:7817` | GOVI feed |
+| `ZMQ_TURBO_TOPICS` | `/GOVI/KV8passtimes/RET` | GOVI topic prefixes |
+| `ZMQ_TURBO_ON_DEMAND` | `true` | switch feed subscriptions by phase. **Set `false`** (as `.env.example` and `cloudbuild.yaml` do): a replay showed on-demand switching can miss a tram |
+| `ZMQ_TURBO_IDLE_UNSUBSCRIBE_MS` | `60000` | idle time before unsubscribing in on-demand mode |
+| `USERSTOPCODES` | empty (all) | RIG stops to track, e.g. `HA1162` |
+| `GOVI_USERSTOPCODES` | `USERSTOPCODES` | GOVI stops to track |
+| `LINEPLANNINGNUMBERS` | empty (all) | line filter; `#` = one digit, `*` = any run, e.g. `1###` |
+| `ROTTERDAM_TOPIC_PREFIX` | `/RIG/` | topics that produce RET commands |
+| `ARRIVING_ETA_SEC` | `30` | send ARRIVING when the command ETA is at or below this |
+| `COMMAND_ETA_OFFSET_SEC` | `0` | send ARRIVING/ARRIVED this many seconds early |
+| `NO_TRAIN_INITIAL_DELAY_MS` | `30000` | first NO_TRAIN after startup without data |
+| `NO_TRAIN_AFTER_DEPARTURE_MS` | `30000` | NO_TRAIN after a departure |
+| `UPCOMING_STALE_MS` | `120000` | drop a forecast GOVI has not refreshed for this long (while subscribed) |
+| `UPCOMING_OVERDUE_KEEP_SEC` | `90` | keep a forecast this many seconds past its ETA |
+| `UPCOMING_DISPLAY_LIMIT` | `5` | vehicles listed in `/api/status` |
+| `TRANSIT_TIMEZONE` | `Europe/Amsterdam` | time zone of feed wall-clock times |
+| `MAX_PAYLOAD_BYTES` | `200000` | drop larger frames before decoding |
+| `WS_PING_INTERVAL_MS` | `25000` | WebSocket ping and heartbeat interval |
+
+GOVI fair use allows one connection per datastream per consumer, so avoid running
+several servers against the live feed at once.
+
+## Development checks
+
+```bash
+npm test        # unit tests: server helpers, display playback, server selection
+npm run lint    # ESLint: undefined variables, unused values
+```
+
+Tests stub `zeromq` and need no network.
 
 ## Capture and replay (regression check)
 
-Record a slice of the live feed once, then replay it into two server builds and
-compare what the display receives. Replays never touch the live feed.
+Record a slice of the live feed once, then replay it into two server builds and compare
+what the display receives. Replays never touch the live feed.
 
 ```bash
 # 1. Capture (inside the image, so zeromq works). Keeps only frames for the tracked stops.
@@ -135,74 +164,84 @@ docker build -t transit-tcp-ws-server:local .
 
 # 3. Replay into both at 1x speed and compare (exit code 1 on any difference).
 node scripts/run-replay.js captures/feed.jsonl transit-tcp-ws-server:main transit-tcp-ws-server:local
+
+# Compare a setting on one image: B:KEY=VALUE overrides it for side B only.
+node scripts/run-replay.js captures/feed.jsonl transit-tcp-ws-server:local transit-tcp-ws-server:local B:ZMQ_TURBO_ON_DEMAND=false
 ```
 
 `scripts/clock-shift.js` shifts each server's clock so the recorded timestamps look
 current. `captures/` is gitignored.
 
-## Google Cloud Run Auto-Deploy (main branch)
+## Deployment (Cloud Run)
 
-This repository now includes:
+Pushing to `main` deploys: Cloud Build builds the `Dockerfile`, pushes the image to
+Artifact Registry and deploys it to Cloud Run on port 8282 (`cloudbuild.yaml`).
+Day-to-day work happens on the `optimization` branch, so nothing deploys until it is
+merged.
 
-- `Dockerfile` for Cloud Run container builds
-- `cloudbuild.yaml` for build + push + deploy
-- `.dockerignore` to keep image context clean
+The clients' `remote` preset points at
+`transitproject-763503917257.europe-west1.run.app`, while `cloudbuild.yaml` deploys the
+service `${_SERVICE}` = `transit-tcp-ws-server` in `${_REGION}` = `europe-west4`. Unless
+the Cloud Build trigger overrides those substitutions, a merge updates a different
+service from the one the clients use.
 
 ### One-time Google Cloud setup
 
-1. Ensure APIs are enabled:
+1. Enable the APIs:
 
-```bash
-gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
-```
+   ```bash
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+   ```
 
-2. Create an Artifact Registry repository (if not already present):
+2. Create the Artifact Registry repository (in `_REGION`):
 
-```bash
-gcloud artifacts repositories create cloud-run-source-deploy \
-  --repository-format=docker \
-  --location=europe-west4
-```
+   ```bash
+   gcloud artifacts repositories create cloud-run-source-deploy \
+     --repository-format=docker \
+     --location=europe-west4
+   ```
 
-3. Grant Cloud Build permission to deploy Cloud Run:
+3. Let Cloud Build deploy to Cloud Run:
 
-```bash
-PROJECT_NUMBER=$(gcloud projects describe "$GOOGLE_CLOUD_PROJECT" --format='value(projectNumber)')
-gcloud projects add-iam-policy-binding "$GOOGLE_CLOUD_PROJECT" \
-  --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
-  --role="roles/run.admin"
+   ```bash
+   PROJECT_NUMBER=$(gcloud projects describe "$GOOGLE_CLOUD_PROJECT" --format='value(projectNumber)')
+   gcloud projects add-iam-policy-binding "$GOOGLE_CLOUD_PROJECT" \
+     --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+     --role="roles/run.admin"
 
-gcloud projects add-iam-policy-binding "$GOOGLE_CLOUD_PROJECT" \
-  --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
-  --role="roles/iam.serviceAccountUser"
-```
+   gcloud projects add-iam-policy-binding "$GOOGLE_CLOUD_PROJECT" \
+     --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+     --role="roles/iam.serviceAccountUser"
+   ```
 
-### Create the auto-deploy trigger
+4. Create a trigger: Cloud Build → Triggers → Create trigger; event "push to a branch",
+   branch regex `^main$`, configuration file `cloudbuild.yaml` at the repository root.
 
-Create a Cloud Build trigger tied to your repository branch `main` using `cloudbuild.yaml`.
+`substitutions` in `cloudbuild.yaml` set the service name, region, registry and every
+server variable from the [Configuration](#configuration) table.
 
-Console path:
+## Updating the diagram
 
-- Cloud Build -> Triggers -> Create trigger
-- Event: push to a branch
-- Branch regex: `^main$`
-- Configuration: Cloud Build configuration file
-- Location: repository root
-- File: `cloudbuild.yaml`
+`docs/architecture/transit-architecture.architecture.json` is the archify source. Each
+component cites the source lines it describes, pinned to a commit in `meta.repository`;
+`finalize` checks those citations against that commit.
 
-When new commits reach `main`, Cloud Build will:
+1. Install or clone [archify](https://github.com/tt-a1i/archify) (an agent skill; its CLI
+   is `archify/bin/archify.mjs`, Node 18+, plus Chrome or Chromium).
+2. Update the JSON: components, connections, and `meta.repository.revision` (the commit
+   whose lines the `sources` cite). Commit the code first so the cited lines exist at that
+   revision.
+3. Validate, render and export:
 
-1. Build the image
-2. Push to Artifact Registry
-3. Deploy to Cloud Run service `${_SERVICE}`
+   ```bash
+   node <archify>/bin/archify.mjs finalize architecture docs/architecture/transit-architecture.architecture.json \
+     .archify/transit-architecture.html --repo-root . --quality showcase --json
+   node <archify>/bin/export-svg.mjs .archify/transit-architecture.html docs/architecture/transit-architecture.light.svg light
+   node <archify>/bin/export-svg.mjs .archify/transit-architecture.html docs/architecture/transit-architecture.dark.svg dark
+   ```
 
-### Tuning deployment values
-
-Edit `substitutions` in `cloudbuild.yaml`:
-
-- `_SERVICE`: Cloud Run service name
-- `_REGION`: deployment region
-- `_REPOSITORY`: Artifact Registry repo
-- `_ZMQ_ENDPOINT`: external feed endpoint
-- `_ZMQ_TOPICS`: comma-separated topic prefixes
-- `_MAX_PAYLOAD_BYTES`: message payload size cap
+   Set `meta.output` to the HTML path you pass, then copy the HTML to `docs/architecture/`.
+   On Windows, Node's path-based `stat` can report device `0`, which makes archify refuse to
+   publish its receipts; run these commands in a Linux container (for example
+   `node:22-bookworm-slim` with `chromium`, `ARCHIFY_CHROME=/usr/bin/chromium`,
+   `ARCHIFY_CHROME_NO_SANDBOX=1`) on a clone of the repository.

@@ -1,0 +1,372 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Transit TCP → WebSocket bridge",
+    "output": ".archify/architecture-transit-20261130-095848/transit-architecture.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/CCTEVP/TransitTCPWSServer",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "533fb50d33845fc75aa82faa3d567f0a9cc4f515"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "rig-feed",
+      "type": "external",
+      "label": "NDOV RIG feed",
+      "sublabel": "KV6 / KV17 · ZeroMQ PUB :7658",
+      "explanation": "Realtime vehicle positions and passages from NDOV Loket. Default endpoint tcp://pubsub.besteffort.ndovloket.nl:7658, topics /RIG/KV17cvlinfo and /RIG/KV6posinfo (ZMQ_ENDPOINT, ZMQ_TOPICS). Frames are gzip-compressed XML.",
+      "sources": [
+        {
+          "path": "src/server.js",
+          "line": 28,
+          "end_line": 30,
+          "label": "endpoint + topics"
+        }
+      ]
+    },
+    {
+      "id": "govi-feed",
+      "type": "external",
+      "label": "GOVI KV8 Turbo feed",
+      "sublabel": "KV8 passtimes · ZeroMQ PUB :7817",
+      "explanation": "Expected arrival times (KV8 passtimes) for RET. Default endpoint tcp://pubsub.besteffort.ndovloket.nl:7817, topic /GOVI/KV8passtimes/RET (ZMQ_TURBO_ENDPOINT, ZMQ_TURBO_TOPICS).",
+      "sources": [
+        {
+          "path": "src/server.js",
+          "line": 31,
+          "end_line": 33,
+          "label": "endpoint + topic"
+        }
+      ]
+    },
+    {
+      "id": "subscribers",
+      "type": "backend",
+      "label": "Feed subscribers",
+      "sublabel": "ZeroMQ SUB · gunzip · stop prefilter",
+      "explanation": "Two zeromq Subscriber sockets, one per feed. Each frame is gunzipped, then dropped before parsing unless its text mentions a tracked stop (USERSTOPCODES / GOVI_USERSTOPCODES).",
+      "sources": [
+        {
+          "path": "src/server.js",
+          "line": 2428,
+          "end_line": 2547,
+          "label": "RIG receive loop"
+        },
+        {
+          "path": "src/server.js",
+          "line": 2549,
+          "end_line": 2643,
+          "label": "GOVI receive loop"
+        },
+        {
+          "path": "src/server.js",
+          "line": 660,
+          "end_line": 681,
+          "label": "gzip decode"
+        }
+      ]
+    },
+    {
+      "id": "parsing",
+      "type": "backend",
+      "label": "Message parsing",
+      "sublabel": "XML → stop events · CTX → ETAs",
+      "explanation": "RIG XML is parsed with fast-xml-parser into KV6/KV17 commands and filtered by stop and line (LINEPLANNINGNUMBERS). GOVI CTX rows become per-vehicle ETA forecasts.",
+      "sources": [
+        {
+          "path": "src/server.js",
+          "line": 2114,
+          "end_line": 2142,
+          "label": "RIG messages"
+        },
+        {
+          "path": "src/server.js",
+          "line": 2144,
+          "end_line": 2201,
+          "label": "GOVI messages"
+        },
+        {
+          "path": "src/server.js",
+          "line": 1285,
+          "end_line": 1340,
+          "label": "XML → commands"
+        }
+      ]
+    },
+    {
+      "id": "forecasts",
+      "type": "database",
+      "label": "Upcoming forecasts",
+      "sublabel": "in-memory · per stop",
+      "explanation": "Map of upcoming vehicles per tracked stop with expected arrival time. Not persisted: it is rebuilt from the feed after a restart and cleared when RET_NO_TRAIN is sent.",
+      "sources": [
+        {
+          "path": "src/server.js",
+          "line": 1413,
+          "end_line": 1473,
+          "label": "forecast update"
+        },
+        {
+          "path": "src/server.js",
+          "line": 1475,
+          "end_line": 1508,
+          "label": "upsert"
+        }
+      ]
+    },
+    {
+      "id": "state-engine",
+      "type": "backend",
+      "label": "RET state engine",
+      "sublabel": "stop state · arriving/arrived timers",
+      "explanation": "Turns stop events and the nearest forecast into the four display commands. RIG ARRIVAL/ONSTOP/DEPARTURE give ARRIVED and DEPARTED; a forecast within ARRIVING_ETA_SEC gives ARRIVING plus a countdown to ARRIVED; NO_TRAIN follows a departure after NO_TRAIN_AFTER_DEPARTURE_MS. A 1 s loop re-checks cached forecasts.",
+      "sources": [
+        {
+          "path": "src/server.js",
+          "line": 998,
+          "end_line": 1100,
+          "label": "stop events → RET"
+        },
+        {
+          "path": "src/server.js",
+          "line": 1826,
+          "end_line": 1884,
+          "label": "nearest-ETA check"
+        },
+        {
+          "path": "src/server.js",
+          "line": 2043,
+          "end_line": 2074,
+          "label": "emit command"
+        }
+      ]
+    },
+    {
+      "id": "ws-hub",
+      "type": "messagebus",
+      "label": "WebSocket hub",
+      "sublabel": "/content minimal · /control full",
+      "explanation": "One ws server on the HTTP port. /content gets {type, command, vehiclenumber} only, deduplicated, and a new client is sent the last command. /control gets full commands plus feed rows and client events.",
+      "sources": [
+        {
+          "path": "src/server.js",
+          "line": 542,
+          "end_line": 609,
+          "label": "connect + replay"
+        },
+        {
+          "path": "src/server.js",
+          "line": 497,
+          "end_line": 526,
+          "label": "/content broadcast"
+        },
+        {
+          "path": "src/server.js",
+          "line": 528,
+          "end_line": 536,
+          "label": "/control broadcast"
+        }
+      ]
+    },
+    {
+      "id": "http-server",
+      "type": "backend",
+      "label": "HTTP server",
+      "sublabel": "Express :8282 · pages + /api/status",
+      "explanation": "Serves the dashboard at /, the display at /content (public/content/transit/v4) and a JSON status snapshot at /api/status. Same process and port as the WebSocket hub.",
+      "sources": [
+        {
+          "path": "src/server.js",
+          "line": 115,
+          "end_line": 130,
+          "label": "routes"
+        },
+        {
+          "path": "src/server.js",
+          "line": 454,
+          "end_line": 495,
+          "label": "/api/status"
+        }
+      ]
+    },
+    {
+      "id": "display",
+      "type": "frontend",
+      "label": "Display player",
+      "sublabel": "/content · videos + countdown",
+      "explanation": "Browser page that plays a looping video per state and a 10 s countdown on ARRIVING. Connects to the server that served it, or to ?server=local|remote|host.",
+      "sources": [
+        {
+          "path": "public/content/transit/v4/app.js",
+          "line": 11,
+          "end_line": 27,
+          "label": "server choice"
+        },
+        {
+          "path": "public/content/transit/v4/app.js",
+          "line": 378,
+          "end_line": 431,
+          "label": "WebSocket"
+        },
+        {
+          "path": "public/content/transit/v4/app.js",
+          "line": 304,
+          "end_line": 355,
+          "label": "playback"
+        }
+      ]
+    },
+    {
+      "id": "dashboard",
+      "type": "frontend",
+      "label": "Status dashboard",
+      "sublabel": "/ · live feed + status polling",
+      "explanation": "Operator page: listens on /control for live activity and polls /api/status every 5 s (and shortly after activity) for feeds, upcoming vehicles and clients.",
+      "sources": [
+        {
+          "path": "public/index.html",
+          "line": 1608,
+          "end_line": 1644,
+          "label": "/control feed"
+        },
+        {
+          "path": "public/index.html",
+          "line": 1646,
+          "end_line": 1673,
+          "label": "/api/status poll"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Node.js process · src/server.js (local or Cloud Run)",
+      "wraps": [
+        "subscribers",
+        "parsing",
+        "forecasts",
+        "state-engine",
+        "ws-hub",
+        "http-server"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "rig-frames",
+      "from": "rig-feed",
+      "to": "subscribers",
+      "label": "gzip XML frames",
+      "variant": "emphasis"
+    },
+    {
+      "id": "govi-frames",
+      "from": "govi-feed",
+      "to": "subscribers",
+      "label": "KV8 frames"
+    },
+    {
+      "id": "tracked-text",
+      "from": "subscribers",
+      "to": "parsing",
+      "label": "tracked-stop text",
+      "variant": "emphasis"
+    },
+    {
+      "id": "stop-events",
+      "from": "parsing",
+      "to": "state-engine",
+      "label": "stop events",
+      "variant": "emphasis"
+    },
+    {
+      "id": "eta-upsert",
+      "from": "parsing",
+      "to": "forecasts",
+      "label": "ETAs"
+    },
+    {
+      "id": "nearest-eta",
+      "from": "forecasts",
+      "to": "state-engine",
+      "label": "nearest ETA (1 s)"
+    },
+    {
+      "id": "ret-commands",
+      "from": "state-engine",
+      "to": "ws-hub",
+      "label": "RET commands",
+      "variant": "emphasis"
+    },
+    {
+      "id": "content-push",
+      "from": "ws-hub",
+      "to": "display",
+      "label": "/content",
+      "variant": "emphasis"
+    },
+    {
+      "id": "control-push",
+      "from": "ws-hub",
+      "to": "dashboard",
+      "label": "/control"
+    },
+    {
+      "id": "status-snapshot",
+      "from": "forecasts",
+      "to": "http-server",
+      "label": "upcoming list"
+    },
+    {
+      "id": "serve-display",
+      "from": "http-server",
+      "to": "display",
+      "label": "page + videos",
+      "variant": "dashed"
+    },
+    {
+      "id": "serve-dashboard",
+      "from": "http-server",
+      "to": "dashboard",
+      "label": "page + status",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Display commands",
+      "items": [
+        "RET_NO_TRAIN · RET_TRAIN_ARRIVING_15S · RET_TRAIN_ARRIVED · RET_TRAIN_DEPARTED",
+        "A new /content client gets the last command straight away",
+        "Standalone clients (TransitWSClient v1–v3) use /content the same way"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Where it runs",
+      "items": [
+        "Same code locally (node src/server.js or Docker) and on Cloud Run, port 8282",
+        "Clients pick a server with ?server=local | remote | host:port",
+        "Push to main → Cloud Build → Artifact Registry → Cloud Run"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Feed subscriptions",
+      "items": [
+        "Recommended ZMQ_TURBO_ON_DEMAND=false keeps both feeds subscribed",
+        "On-demand mode switches subscriptions by phase and can miss a tram"
+      ]
+    }
+  ]
+}
