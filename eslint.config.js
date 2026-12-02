@@ -6,9 +6,10 @@ module.exports = [
   {
     // Server, tests, probe scripts and this config run on Node (CommonJS).
     files: [
-      "server/server.js",
+      "server/*.js",
       "test/**/*.js",
       "tools/**/*.js",
+      "deploy/**/*.js",
       "control-panel/*.js",
       "clients/server.js",
       "eslint.config.js",

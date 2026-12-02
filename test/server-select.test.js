@@ -12,7 +12,7 @@ function resolveFor(href, mode) {
   const url = new URL(href);
   const context = vm.createContext({
     URLSearchParams,
-    location: { protocol: url.protocol, host: url.host, hostname: url.hostname, search: url.search },
+    location: { protocol: url.protocol, host: url.host, hostname: url.hostname, pathname: url.pathname, search: url.search },
   });
   vm.runInContext(fs.readFileSync(SCRIPT, "utf8"), context);
   return context.TransitServerSelect.resolveServerBase(mode);
@@ -27,6 +27,13 @@ test("standalone pages default to local on localhost or a file, Cloud Run elsewh
   assert.equal(resolveFor("http://localhost:8484/v3/", "standalone"), "ws://localhost:8282");
   assert.equal(resolveFor("file:///E:/clients/v3/index.html", "standalone"), "ws://localhost:8282");
   assert.match(resolveFor("https://displays.example.com/v3/", "standalone"), /^wss:\/\/.+\.run\.app$/);
+});
+
+test("standalone pages behind the transit server's /clients/ path use that server", () => {
+  assert.equal(resolveFor("https://transitproject-1.europe-west1.run.app/clients/v3/", "standalone"), "wss://transitproject-1.europe-west1.run.app");
+  assert.equal(resolveFor("http://localhost:8383/clients/v1/", "standalone"), "ws://localhost:8383");
+  // Served by the client pages server directly: unchanged (local preset on localhost).
+  assert.equal(resolveFor("http://localhost:8484/v3/", "standalone"), "ws://localhost:8282");
 });
 
 test("?server=local and ?server=remote pick the presets in either mode", () => {

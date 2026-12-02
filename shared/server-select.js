@@ -8,7 +8,9 @@
  *   ?server=<host[:port]> or ?server=<ws/wss/http/https URL>
  * Without ?server=:
  *   "same-origin" pages (served by the transit server) use the server that served them;
- *   "standalone" pages use local when opened from a file or localhost, otherwise remote.
+ *   "standalone" pages served through the transit server's /clients/ path (Cloud Run
+ *   sidecar) do the same; other standalone pages use local when opened from a file or
+ *   localhost, otherwise remote.
  *
  * A classic script (not a module) so pages opened from disk still load it.
  */
@@ -32,7 +34,8 @@
   function resolveServerBase(mode = "same-origin", location = global.location) {
     const choice = new URLSearchParams(location.search).get("server");
     if (!choice) {
-      if (mode === "same-origin") {
+      const viaTransitServer = /^\/clients\//.test(location.pathname || "");
+      if (mode === "same-origin" || viaTransitServer) {
         return `${wsScheme(location)}://${location.host}`;
       }
       return isLocalPage(location) ? SERVER_PRESETS.local : SERVER_PRESETS.remote;

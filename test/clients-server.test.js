@@ -32,15 +32,16 @@ test("index lists every client with local and Cloud Run links", async () => {
   assert.equal(res.status, 200);
   const html = res.body.toString();
   for (const folder of ["v1", "v2", "v3"]) {
-    assert.match(html, new RegExp(`href="/${folder}/\\?server=local"`));
-    assert.match(html, new RegExp(`href="/${folder}/\\?server=remote"`));
+    // Relative links, so the index also works behind the /clients/ proxy.
+    assert.match(html, new RegExp(`href="${folder}/\\?server=local"`));
+    assert.match(html, new RegExp(`href="${folder}/\\?server=remote"`));
   }
 });
 
 test("folders redirect to a trailing slash and serve index.html", async () => {
   const redirect = await get("/v3?server=local");
   assert.equal(redirect.status, 301);
-  assert.equal(redirect.headers.location, "/v3/?server=local");
+  assert.equal(redirect.headers.location, "v3/?server=local");
 
   const page = await get("/v3/");
   assert.equal(page.status, 200);
@@ -59,6 +60,10 @@ test("paths outside clients/ and dot-folders are not served", async () => {
   assert.equal((await get("/v2/.ref/messages.psd")).status, 404);
   assert.equal((await get("/.gitignore")).status, 404);
   assert.equal((await get("/v3/missing.js")).status, 404);
+  // Only the client folders are public, not the server's own files.
+  assert.equal((await get("/server.js")).status, 404);
+  assert.equal((await get("/README.md")).status, 404);
+  assert.equal((await get("/Dockerfile")).status, 404);
 });
 
 test("videos support byte ranges", async () => {

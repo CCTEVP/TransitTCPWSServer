@@ -1,3 +1,5 @@
+# Transit server image: the Cloud Run ingress container.
+# Build from the repository root:  docker build -f server/Dockerfile -t transit-server .
 FROM node:20-bookworm-slim
 
 ENV NODE_ENV=production
@@ -15,7 +17,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY package*.json ./
 RUN npm ci --omit=dev
 
-COPY . .
+# Only what the transit server needs (tools/ for feed capture inside the image).
+COPY server/ ./server/
+COPY shared/ ./shared/
+COPY tools/ ./tools/
 
 EXPOSE 8282
 CMD ["npm", "start"]

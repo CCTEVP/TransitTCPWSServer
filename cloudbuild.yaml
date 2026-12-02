@@ -29,32 +29,85 @@ substitutions:
   _COMMAND_ETA_OFFSET_SEC: "10"
   _ARRIVING_ETA_SEC: "30"
 
+
+# One Cloud Run service, two containers (sidecar pattern):
+#   transit  ingress container, port 8282 (server/Dockerfile)
+#   clients  sidecar, port 8484 on localhost (clients/Dockerfile); the transit
+#            server relays /clients/* to it
 steps:
-  - name: gcr.io/cloud-builders/docker
-    args:
-      - build
-      - -t
-      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$COMMIT_SHA
-      - .
+  - id: build-transit
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "server/Dockerfile", "-t", "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$COMMIT_SHA", "."]
 
-  - name: gcr.io/cloud-builders/docker
-    args:
-      - push
-      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$COMMIT_SHA
+  - id: build-clients
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "clients/Dockerfile", "-t", "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}-clients:$COMMIT_SHA", "."]
+    waitFor: ["-"]
 
-  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+  - id: push-transit
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$COMMIT_SHA"]
+    waitFor: ["build-transit"]
+
+  - id: push-clients
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}-clients:$COMMIT_SHA"]
+    waitFor: ["build-clients"]
+
+  # Read the live service so settings made elsewhere (scaling, service account,
+  # CPU, memory) are kept. Empty file on the first deploy.
+  - id: describe
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: bash
+    args:
+      - -c
+      - gcloud run services describe ${_SERVICE} --region=${_REGION} --format=json > /workspace/current.json 2>/dev/null || true
+    waitFor: ["-"]
+
+  # Two-container definition; each setting is its own variable, so commas in
+  # USERSTOPCODES and the # in LINEPLANNINGNUMBERS survive intact.
+  - id: render
+    name: node:20-bookworm-slim
+    entrypoint: node
+    args: ["deploy/render-service.js", "/workspace/current.json", "/workspace/service.json"]
+    env:
+      - SERVICE=${_SERVICE}
+      - IMAGE_TRANSIT=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$COMMIT_SHA
+      - IMAGE_CLIENTS=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}-clients:$COMMIT_SHA
+      - TRANSIT_ENV_NODE_ENV=production
+      - TRANSIT_ENV_ZMQ_ENDPOINT=${_ZMQ_ENDPOINT}
+      - TRANSIT_ENV_ZMQ_TOPICS=${_ZMQ_TOPICS}
+      - TRANSIT_ENV_ZMQ_TURBO_ENABLED=${_ZMQ_TURBO_ENABLED}
+      - TRANSIT_ENV_ZMQ_TURBO_ENDPOINT=${_ZMQ_TURBO_ENDPOINT}
+      - TRANSIT_ENV_ZMQ_TURBO_TOPICS=${_ZMQ_TURBO_TOPICS}
+      - TRANSIT_ENV_ZMQ_TURBO_ON_DEMAND=${_ZMQ_TURBO_ON_DEMAND}
+      - TRANSIT_ENV_ZMQ_TURBO_IDLE_UNSUBSCRIBE_MS=${_ZMQ_TURBO_IDLE_UNSUBSCRIBE_MS}
+      - TRANSIT_ENV_USERSTOPCODES=${_USERSTOPCODES}
+      - TRANSIT_ENV_GOVI_USERSTOPCODES=${_GOVI_USERSTOPCODES}
+      - "TRANSIT_ENV_LINEPLANNINGNUMBERS=${_LINEPLANNINGNUMBERS}"
+      - TRANSIT_ENV_TRANSIT_TIMEZONE=${_TRANSIT_TIMEZONE}
+      - TRANSIT_ENV_NO_TRAIN_INITIAL_DELAY_MS=${_NO_TRAIN_INITIAL_DELAY_MS}
+      - TRANSIT_ENV_NO_TRAIN_AFTER_DEPARTURE_MS=${_NO_TRAIN_AFTER_DEPARTURE_MS}
+      - TRANSIT_ENV_MAX_PAYLOAD_BYTES=${_MAX_PAYLOAD_BYTES}
+      - TRANSIT_ENV_WS_PING_INTERVAL_MS=${_WS_PING_INTERVAL_MS}
+      - TRANSIT_ENV_UPCOMING_DISPLAY_LIMIT=${_UPCOMING_DISPLAY_LIMIT}
+      - TRANSIT_ENV_COMMAND_ETA_OFFSET_SEC=${_COMMAND_ETA_OFFSET_SEC}
+      - TRANSIT_ENV_ARRIVING_ETA_SEC=${_ARRIVING_ETA_SEC}
+    waitFor: ["describe"]
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
     entrypoint: gcloud
-    args:
-      - run
-      - deploy
-      - ${_SERVICE}
-      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$COMMIT_SHA
-      - --region=${_REGION}
-      - --platform=managed
-      - --allow-unauthenticated
-      - --port=8282
-      # Entire flag quoted so LINEPLANNINGNUMBERS=1### is not truncated at #
-      - "--set-env-vars=NODE_ENV=production,ZMQ_ENDPOINT=${_ZMQ_ENDPOINT},ZMQ_TOPICS=${_ZMQ_TOPICS},ZMQ_TURBO_ENABLED=${_ZMQ_TURBO_ENABLED},ZMQ_TURBO_ENDPOINT=${_ZMQ_TURBO_ENDPOINT},ZMQ_TURBO_TOPICS=${_ZMQ_TURBO_TOPICS},ZMQ_TURBO_ON_DEMAND=${_ZMQ_TURBO_ON_DEMAND},ZMQ_TURBO_IDLE_UNSUBSCRIBE_MS=${_ZMQ_TURBO_IDLE_UNSUBSCRIBE_MS},USERSTOPCODES=${_USERSTOPCODES},GOVI_USERSTOPCODES=${_GOVI_USERSTOPCODES},LINEPLANNINGNUMBERS=${_LINEPLANNINGNUMBERS},TRANSIT_TIMEZONE=${_TRANSIT_TIMEZONE},NO_TRAIN_INITIAL_DELAY_MS=${_NO_TRAIN_INITIAL_DELAY_MS},NO_TRAIN_AFTER_DEPARTURE_MS=${_NO_TRAIN_AFTER_DEPARTURE_MS},MAX_PAYLOAD_BYTES=${_MAX_PAYLOAD_BYTES},WS_PING_INTERVAL_MS=${_WS_PING_INTERVAL_MS},UPCOMING_DISPLAY_LIMIT=${_UPCOMING_DISPLAY_LIMIT},COMMAND_ETA_OFFSET_SEC=${_COMMAND_ETA_OFFSET_SEC},ARRIVING_ETA_SEC=${_ARRIVING_ETA_SEC}"
+    args: ["run", "services", "replace", "/workspace/service.json", "--region=${_REGION}"]
+    waitFor: ["render", "push-transit", "push-clients"]
+
+  # Keep the service public (what --allow-unauthenticated did before).
+  - id: allow-public
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args: ["run", "services", "add-iam-policy-binding", "${_SERVICE}", "--region=${_REGION}", "--member=allUsers", "--role=roles/run.invoker"]
+    waitFor: ["deploy"]
 
 images:
   - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$COMMIT_SHA
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}-clients:$COMMIT_SHA

@@ -6,6 +6,7 @@ const express = require("express");
 const WebSocket = require("ws");
 const zmq = require("zeromq");
 const { XMLParser } = require("fast-xml-parser");
+const { createClientsProxy } = require("./clients-proxy");
 require("dotenv").config();
 
 function envList(name, fallback = "") {
@@ -130,8 +131,8 @@ app.use("/content", express.static(path.join(contentDir, "transit", "v4")));
 app.use("/content", express.static(contentDir));
 // Server-selection script shared with the standalone clients (shared/).
 app.use("/shared", express.static(sharedDir));
-// Server-selection script shared with the standalone clients (shared/).
-app.use("/shared", express.static(sharedDir));
+// Standalone clients: relayed to the client pages server (a sidecar on Cloud Run).
+app.use("/clients", createClientsProxy());
 app.use(express.static(publicDir));
 
 const server = http.createServer(app);

@@ -4,10 +4,12 @@
  *   node clients/server.js            # http://localhost:8484
  *   CLIENT_PORT=9000 node clients/server.js
  *
- * No dependencies. Serves files under clients/ plus the shared server-selection
- * script (shared/, at /shared/ so the pages' relative path works both here and
- * from disk), never dot-folders such as .ref (design sources). Supports HTTP Range
- * for video and lists the clients at /.
+ * No dependencies. Serves the client folders (v1, v2, …) plus the shared
+ * server-selection script (shared/, at /shared/ so the pages' relative path works
+ * here, from disk and behind the transit server's /clients/ proxy). Never serves
+ * dot-folders such as .ref (design sources) or this folder's own files. Links and
+ * redirects are relative, so the pages also work under a path prefix. Supports
+ * HTTP Range for video and lists the clients at /.
  */
 const fs = require("fs");
 const http = require("http");
@@ -16,6 +18,8 @@ const path = require("path");
 const DEFAULT_PORT = 8484;
 const SHARED_PREFIX = "/shared/";
 const SHARED_DIR = path.join(__dirname, "..", "shared");
+// Only the client folders are public: v1, v2, v3, …
+const CLIENT_FOLDER = /^v\d+$/;
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -51,9 +55,9 @@ function indexPage() {
         <h2>${escapeHtml(title)}</h2>
         <p>${escapeHtml(text)}</p>
         <p class="links">
-          <a href="/${folder}/">Default</a>
-          <a href="/${folder}/?server=local">Local server</a>
-          <a href="/${folder}/?server=remote">Cloud Run</a>
+          <a href="${folder}/">Default</a>
+          <a href="${folder}/?server=local">Local server</a>
+          <a href="${folder}/?server=remote">Cloud Run</a>
         </p>
       </li>`,
   ).join("");
@@ -155,7 +159,13 @@ function createClientServer({ root = __dirname, sharedDir = SHARED_DIR } = {}) {
       return;
     }
 
-    const filePath = url.pathname.startsWith(SHARED_PREFIX)
+    const isShared = url.pathname.startsWith(SHARED_PREFIX);
+    const topFolder = url.pathname.split("/").filter(Boolean)[0] || "";
+    if (!isShared && !CLIENT_FOLDER.test(topFolder)) {
+      sendText(res, 404, "Not found");
+      return;
+    }
+    const filePath = isShared
       ? resolveFile(sharedRoot, url.pathname.slice(SHARED_PREFIX.length))
       : resolveFile(rootDir, url.pathname);
     if (!filePath) {
@@ -170,7 +180,8 @@ function createClientServer({ root = __dirname, sharedDir = SHARED_DIR } = {}) {
       }
       if (stats.isDirectory()) {
         if (!url.pathname.endsWith("/")) {
-          res.writeHead(301, { Location: `${url.pathname}/${url.search}` });
+          // Relative, so it also works behind a path prefix such as /clients/.
+          res.writeHead(301, { Location: `${path.posix.basename(url.pathname)}/${url.search}` });
           res.end();
           return;
         }

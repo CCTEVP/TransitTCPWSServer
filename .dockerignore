@@ -1,14 +1,16 @@
+# Build context is the repository root; each Dockerfile copies only what it needs.
 node_modules
 npm-debug.log
 .env
 .git
 .gitignore
 README.md
-
-# Not needed in the Cloud Run image
-clients/
-control-panel/
-control-panel.cmd
 captures/
 docs/
 .archify/
+control-panel/
+control-panel.cmd
+test/
+# Design sources and archives are not part of any image.
+clients/**/.ref/
+**/*.zip
