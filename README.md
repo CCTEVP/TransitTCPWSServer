@@ -10,8 +10,8 @@ sees.
 | `src/` | Transit server: feeds → commands → WebSocket, dashboard and display pages | 8282 |
 | `clients/` | Standalone clients v1–v3 and their static server ([clients/README.md](clients/README.md)) | 8484 |
 | `launcher/` | Control panel that starts, stops and watches both services | 8181 |
-| `public/` | Pages the transit server serves (dashboard, display v4) | |
-| `scripts/` | Feed capture, replay and probe tools | |
+| `public/` | Pages the transit server serves (dashboard, display v4) and `shared/server-select.js`, used by every page that connects | |
+| `scripts/` | Feed capture and replay, arrival monitor | |
 | `docs/architecture/` | Architecture diagram (archify source, SVG, interactive HTML) | |
 
 The clients were merged in from the former TransitWSClient repository with their full
@@ -21,11 +21,14 @@ history (`git log --follow clients/v3/app.js`).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/transit-architecture.dark.svg">
-  <img alt="Architecture: NDOV RIG and GOVI KV8 feeds over ZeroMQ into the Node.js server (feed subscribers, message parsing, upcoming forecasts, RET state engine), which pushes RET commands through the WebSocket hub to the display player (/content) and the status dashboard (/control); the HTTP server serves both pages and /api/status." src="docs/architecture/transit-architecture.light.svg" width="760">
+  <img alt="Architecture: NDOV RIG and GOVI KV8 feeds over ZeroMQ into the Node.js server (feed subscribers, message parsing, upcoming forecasts, RET state engine), which pushes RET commands through the WebSocket hub to the display player and standalone clients (/content) and the status dashboard (/control). The HTTP server serves the dashboard, display and /api/status; the client pages server serves the standalone clients; the control panel starts both servers and checks their health." src="docs/architecture/transit-architecture.light.svg">
 </picture>
 
 Everything inside the frame is one Node.js process (`src/server.js`), the same locally
-and on Cloud Run. Solid arrows are data flow; dashed arrows are page loads.
+and on Cloud Run. On the right are the local-only helpers: the control panel starts the
+transit server and the client pages server, which serves the standalone clients; those
+clients listen on `/content` like the display. Solid arrows are data flow; dashed arrows
+are page loads and process control.
 Interactive version with links to the source lines: download
 [`docs/architecture/transit-architecture.html`](docs/architecture/transit-architecture.html)
 and open it in a browser. The diagram was made with [archify](https://github.com/tt-a1i/archify);
@@ -91,13 +94,14 @@ Clients choose their server from the page address:
 |---|---|
 | no `?server=` | pages served by this server: the same server. Standalone pages: local when opened from a file or `localhost`, Cloud Run otherwise |
 | `?server=local` | `ws://localhost:8282` |
-| `?server=remote` | the Cloud Run service (`SERVER_PRESETS.remote` in each `app.js`) |
+| `?server=remote` | the Cloud Run service (`SERVER_PRESETS.remote` in `public/shared/server-select.js`) |
 | `?server=host:port` or a full URL | that server |
 
 Example: `http://localhost:8282/content/?server=remote` shows the remote server's state
 on a locally served display. The standalone clients in `clients/` (v1 inspector, v2
 images, v3 videos) connect to `/content` the same way; serve them with
-`npm run start:clients` and open http://localhost:8484.
+`npm run start:clients` and open http://localhost:8484. All of them use the same script,
+`public/shared/server-select.js`, for this choice.
 
 ## Run locally
 
@@ -278,6 +282,8 @@ component cites the source lines it describes, pinned to a commit in `meta.repos
 
    Set `meta.output` to the HTML path you pass, then copy the HTML to `docs/architecture/`.
    On Windows, Node's path-based `stat` can report device `0`, which makes archify refuse to
-   publish its receipts; run these commands in a Linux container (for example
+   publish its receipts. Run these commands in a Linux container instead (for example
    `node:22-bookworm-slim` with `chromium`, `ARCHIFY_CHROME=/usr/bin/chromium`,
-   `ARCHIFY_CHROME_NO_SANDBOX=1`) on a clone of the repository.
+   `ARCHIFY_CHROME_NO_SANDBOX=1`), on a clone inside the container at the pinned revision,
+   with `git remote set-url origin https://github.com/CCTEVP/TransitTCPWSServer` so the
+   citations' origin matches.

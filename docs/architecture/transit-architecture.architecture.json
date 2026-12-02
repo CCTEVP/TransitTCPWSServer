@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Transit TCP → WebSocket bridge",
-    "output": ".archify/architecture-transit-20261130-095848/transit-architecture.html",
+    "output": ".archify/architecture-transit-20261202-112034/transit-architecture.html",
     "locale": "en",
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/CCTEVP/TransitTCPWSServer",
       "provider": "github",
       "link_mode": "web",
-      "revision": "533fb50d33845fc75aa82faa3d567f0a9cc4f515"
+      "revision": "5863418c10f4c4affba772273ff4fc2ba0d9b521"
     }
   },
   "layout": {
@@ -202,24 +202,24 @@
       "type": "frontend",
       "label": "Display player",
       "sublabel": "/content · videos + countdown",
-      "explanation": "Browser page that plays a looping video per state and a 10 s countdown on ARRIVING. Connects to the server that served it, or to ?server=local|remote|host.",
+      "explanation": "Browser page that plays a looping video per state and a 10 s countdown on ARRIVING. Connects to the server that served it, or to ?server=local|remote|host (shared script public/shared/server-select.js).",
       "sources": [
         {
-          "path": "public/content/transit/v4/app.js",
-          "line": 11,
-          "end_line": 27,
+          "path": "public/shared/server-select.js",
+          "line": 32,
+          "end_line": 51,
           "label": "server choice"
         },
         {
           "path": "public/content/transit/v4/app.js",
-          "line": 378,
-          "end_line": 431,
+          "line": 352,
+          "end_line": 405,
           "label": "WebSocket"
         },
         {
           "path": "public/content/transit/v4/app.js",
-          "line": 304,
-          "end_line": 355,
+          "line": 278,
+          "end_line": 329,
           "label": "playback"
         }
       ]
@@ -242,6 +242,81 @@
           "line": 1646,
           "end_line": 1673,
           "label": "/api/status poll"
+        }
+      ]
+    },
+    {
+      "id": "client-server",
+      "type": "backend",
+      "label": "Client pages server",
+      "sublabel": "clients/server.js · :8484",
+      "explanation": "Separate Node process that serves clients/ plus the shared server-select script: an index page, byte ranges for the videos, nothing outside those folders and no .ref design files.",
+      "sources": [
+        {
+          "path": "clients/server.js",
+          "line": 137,
+          "end_line": 194,
+          "label": "request handling"
+        },
+        {
+          "path": "clients/server.js",
+          "line": 196,
+          "end_line": 229,
+          "label": "files + ranges"
+        },
+        {
+          "path": "clients/server.js",
+          "line": 93,
+          "end_line": 110,
+          "label": "path guard"
+        }
+      ]
+    },
+    {
+      "id": "standalone-clients",
+      "type": "frontend",
+      "label": "Standalone clients",
+      "sublabel": "v1 inspector · v2 images · v3 videos",
+      "explanation": "Browser pages in clients/: v1 inspector, v2 images, v3 videos. They pick a transit server with the shared server-select script (default: local on localhost or a file, otherwise Cloud Run) and listen on /content like the display player.",
+      "sources": [
+        {
+          "path": "public/shared/server-select.js",
+          "line": 32,
+          "end_line": 51,
+          "label": "server choice"
+        },
+        {
+          "path": "clients/v3/app.js",
+          "line": 231,
+          "end_line": 284,
+          "label": "WebSocket"
+        }
+      ]
+    },
+    {
+      "id": "control-panel",
+      "type": "backend",
+      "label": "Control panel",
+      "sublabel": "launcher · 127.0.0.1:8181",
+      "explanation": "Local-only page that starts, stops and restarts the transit server and the client pages server as child processes, polls their health URLs and shows their logs. A port already answered by another process is shown as running elsewhere and left alone.",
+      "sources": [
+        {
+          "path": "launcher/server.js",
+          "line": 89,
+          "end_line": 123,
+          "label": "start a service"
+        },
+        {
+          "path": "launcher/services.js",
+          "line": 19,
+          "end_line": 56,
+          "label": "service list"
+        },
+        {
+          "path": "launcher/server.js",
+          "line": 165,
+          "end_line": 178,
+          "label": "local-only guard"
         }
       ]
     }
@@ -339,6 +414,33 @@
       "to": "dashboard",
       "label": "page + status",
       "variant": "dashed"
+    },
+    {
+      "id": "client-push",
+      "from": "ws-hub",
+      "to": "standalone-clients",
+      "label": "/content"
+    },
+    {
+      "id": "serve-clients",
+      "from": "client-server",
+      "to": "standalone-clients",
+      "label": "pages + videos",
+      "variant": "dashed"
+    },
+    {
+      "id": "launch-transit",
+      "from": "control-panel",
+      "to": "http-server",
+      "label": "start/stop · health",
+      "variant": "dashed"
+    },
+    {
+      "id": "launch-clients",
+      "from": "control-panel",
+      "to": "client-server",
+      "label": "start/stop · health",
+      "variant": "dashed"
     }
   ],
   "cards": [
@@ -348,7 +450,7 @@
       "items": [
         "RET_NO_TRAIN · RET_TRAIN_ARRIVING_15S · RET_TRAIN_ARRIVED · RET_TRAIN_DEPARTED",
         "A new /content client gets the last command straight away",
-        "Standalone clients (TransitWSClient v1–v3) use /content the same way"
+        "Standalone clients (clients/ v1–v3) listen on /content the same way"
       ]
     },
     {
@@ -356,6 +458,7 @@
       "title": "Where it runs",
       "items": [
         "Same code locally (node src/server.js or Docker) and on Cloud Run, port 8282",
+        "Control panel (local only) starts the transit server and the client pages server",
         "Clients pick a server with ?server=local | remote | host:port",
         "Push to main → Cloud Build → Artifact Registry → Cloud Run"
       ]
