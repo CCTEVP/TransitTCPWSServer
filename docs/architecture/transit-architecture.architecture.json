@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Transit TCP → WebSocket bridge",
-    "output": ".archify/architecture-transit-20261202-112034/transit-architecture.html",
+    "output": ".archify/architecture-transit-20261202-120722/transit-architecture.html",
     "locale": "en",
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/CCTEVP/TransitTCPWSServer",
       "provider": "github",
       "link_mode": "web",
-      "revision": "5863418c10f4c4affba772273ff4fc2ba0d9b521"
+      "revision": "7fcffe2f29e5cd49de179f6c53e1068d96ffe0b7"
     }
   },
   "layout": {
@@ -25,7 +25,7 @@
       "explanation": "Realtime vehicle positions and passages from NDOV Loket. Default endpoint tcp://pubsub.besteffort.ndovloket.nl:7658, topics /RIG/KV17cvlinfo and /RIG/KV6posinfo (ZMQ_ENDPOINT, ZMQ_TOPICS). Frames are gzip-compressed XML.",
       "sources": [
         {
-          "path": "src/server.js",
+          "path": "server/server.js",
           "line": 28,
           "end_line": 30,
           "label": "endpoint + topics"
@@ -40,7 +40,7 @@
       "explanation": "Expected arrival times (KV8 passtimes) for RET. Default endpoint tcp://pubsub.besteffort.ndovloket.nl:7817, topic /GOVI/KV8passtimes/RET (ZMQ_TURBO_ENDPOINT, ZMQ_TURBO_TOPICS).",
       "sources": [
         {
-          "path": "src/server.js",
+          "path": "server/server.js",
           "line": 31,
           "end_line": 33,
           "label": "endpoint + topic"
@@ -55,21 +55,21 @@
       "explanation": "Two zeromq Subscriber sockets, one per feed. Each frame is gunzipped, then dropped before parsing unless its text mentions a tracked stop (USERSTOPCODES / GOVI_USERSTOPCODES).",
       "sources": [
         {
-          "path": "src/server.js",
-          "line": 2428,
-          "end_line": 2547,
+          "path": "server/server.js",
+          "line": 2433,
+          "end_line": 2552,
           "label": "RIG receive loop"
         },
         {
-          "path": "src/server.js",
-          "line": 2549,
-          "end_line": 2643,
+          "path": "server/server.js",
+          "line": 2554,
+          "end_line": 2648,
           "label": "GOVI receive loop"
         },
         {
-          "path": "src/server.js",
-          "line": 660,
-          "end_line": 681,
+          "path": "server/server.js",
+          "line": 665,
+          "end_line": 686,
           "label": "gzip decode"
         }
       ]
@@ -82,21 +82,21 @@
       "explanation": "RIG XML is parsed with fast-xml-parser into KV6/KV17 commands and filtered by stop and line (LINEPLANNINGNUMBERS). GOVI CTX rows become per-vehicle ETA forecasts.",
       "sources": [
         {
-          "path": "src/server.js",
-          "line": 2114,
-          "end_line": 2142,
+          "path": "server/server.js",
+          "line": 2119,
+          "end_line": 2147,
           "label": "RIG messages"
         },
         {
-          "path": "src/server.js",
-          "line": 2144,
-          "end_line": 2201,
+          "path": "server/server.js",
+          "line": 2149,
+          "end_line": 2206,
           "label": "GOVI messages"
         },
         {
-          "path": "src/server.js",
-          "line": 1285,
-          "end_line": 1340,
+          "path": "server/server.js",
+          "line": 1290,
+          "end_line": 1345,
           "label": "XML → commands"
         }
       ]
@@ -109,15 +109,15 @@
       "explanation": "Map of upcoming vehicles per tracked stop with expected arrival time. Not persisted: it is rebuilt from the feed after a restart and cleared when RET_NO_TRAIN is sent.",
       "sources": [
         {
-          "path": "src/server.js",
-          "line": 1413,
-          "end_line": 1473,
+          "path": "server/server.js",
+          "line": 1418,
+          "end_line": 1478,
           "label": "forecast update"
         },
         {
-          "path": "src/server.js",
-          "line": 1475,
-          "end_line": 1508,
+          "path": "server/server.js",
+          "line": 1480,
+          "end_line": 1513,
           "label": "upsert"
         }
       ]
@@ -130,21 +130,21 @@
       "explanation": "Turns stop events and the nearest forecast into the four display commands. RIG ARRIVAL/ONSTOP/DEPARTURE give ARRIVED and DEPARTED; a forecast within ARRIVING_ETA_SEC gives ARRIVING plus a countdown to ARRIVED; NO_TRAIN follows a departure after NO_TRAIN_AFTER_DEPARTURE_MS. A 1 s loop re-checks cached forecasts.",
       "sources": [
         {
-          "path": "src/server.js",
-          "line": 998,
-          "end_line": 1100,
+          "path": "server/server.js",
+          "line": 1003,
+          "end_line": 1105,
           "label": "stop events → RET"
         },
         {
-          "path": "src/server.js",
-          "line": 1826,
-          "end_line": 1884,
+          "path": "server/server.js",
+          "line": 1831,
+          "end_line": 1889,
           "label": "nearest-ETA check"
         },
         {
-          "path": "src/server.js",
-          "line": 2043,
-          "end_line": 2074,
+          "path": "server/server.js",
+          "line": 2048,
+          "end_line": 2079,
           "label": "emit command"
         }
       ]
@@ -157,21 +157,21 @@
       "explanation": "One ws server on the HTTP port. /content gets {type, command, vehiclenumber} only, deduplicated, and a new client is sent the last command. /control gets full commands plus feed rows and client events.",
       "sources": [
         {
-          "path": "src/server.js",
-          "line": 542,
-          "end_line": 609,
+          "path": "server/server.js",
+          "line": 547,
+          "end_line": 614,
           "label": "connect + replay"
         },
         {
-          "path": "src/server.js",
-          "line": 497,
-          "end_line": 526,
+          "path": "server/server.js",
+          "line": 502,
+          "end_line": 531,
           "label": "/content broadcast"
         },
         {
-          "path": "src/server.js",
-          "line": 528,
-          "end_line": 536,
+          "path": "server/server.js",
+          "line": 533,
+          "end_line": 541,
           "label": "/control broadcast"
         }
       ]
@@ -184,15 +184,15 @@
       "explanation": "Serves the dashboard at /, the display at /content (public/content/transit/v4) and a JSON status snapshot at /api/status. Same process and port as the WebSocket hub.",
       "sources": [
         {
-          "path": "src/server.js",
+          "path": "server/server.js",
           "line": 115,
-          "end_line": 130,
+          "end_line": 135,
           "label": "routes"
         },
         {
-          "path": "src/server.js",
-          "line": 454,
-          "end_line": 495,
+          "path": "server/server.js",
+          "line": 459,
+          "end_line": 499,
           "label": "/api/status"
         }
       ]
@@ -202,22 +202,22 @@
       "type": "frontend",
       "label": "Display player",
       "sublabel": "/content · videos + countdown",
-      "explanation": "Browser page that plays a looping video per state and a 10 s countdown on ARRIVING. Connects to the server that served it, or to ?server=local|remote|host (shared script public/shared/server-select.js).",
+      "explanation": "Browser page that plays a looping video per state and a 10 s countdown on ARRIVING. Connects to the server that served it, or to ?server=local|remote|host (shared script shared/server-select.js).",
       "sources": [
         {
-          "path": "public/shared/server-select.js",
+          "path": "shared/server-select.js",
           "line": 32,
           "end_line": 51,
           "label": "server choice"
         },
         {
-          "path": "public/content/transit/v4/app.js",
+          "path": "server/public/content/transit/v4/app.js",
           "line": 352,
           "end_line": 405,
           "label": "WebSocket"
         },
         {
-          "path": "public/content/transit/v4/app.js",
+          "path": "server/public/content/transit/v4/app.js",
           "line": 278,
           "end_line": 329,
           "label": "playback"
@@ -232,13 +232,13 @@
       "explanation": "Operator page: listens on /control for live activity and polls /api/status every 5 s (and shortly after activity) for feeds, upcoming vehicles and clients.",
       "sources": [
         {
-          "path": "public/index.html",
+          "path": "server/public/index.html",
           "line": 1608,
           "end_line": 1644,
           "label": "/control feed"
         },
         {
-          "path": "public/index.html",
+          "path": "server/public/index.html",
           "line": 1646,
           "end_line": 1673,
           "label": "/api/status poll"
@@ -280,7 +280,7 @@
       "explanation": "Browser pages in clients/: v1 inspector, v2 images, v3 videos. They pick a transit server with the shared server-select script (default: local on localhost or a file, otherwise Cloud Run) and listen on /content like the display player.",
       "sources": [
         {
-          "path": "public/shared/server-select.js",
+          "path": "shared/server-select.js",
           "line": 32,
           "end_line": 51,
           "label": "server choice"
@@ -297,23 +297,23 @@
       "id": "control-panel",
       "type": "backend",
       "label": "Control panel",
-      "sublabel": "launcher · 127.0.0.1:8181",
+      "sublabel": "control-panel · 127.0.0.1:8181",
       "explanation": "Local-only page that starts, stops and restarts the transit server and the client pages server as child processes, polls their health URLs and shows their logs. A port already answered by another process is shown as running elsewhere and left alone.",
       "sources": [
         {
-          "path": "launcher/server.js",
+          "path": "control-panel/server.js",
           "line": 89,
           "end_line": 123,
           "label": "start a service"
         },
         {
-          "path": "launcher/services.js",
+          "path": "control-panel/services.js",
           "line": 19,
           "end_line": 56,
           "label": "service list"
         },
         {
-          "path": "launcher/server.js",
+          "path": "control-panel/server.js",
           "line": 165,
           "end_line": 178,
           "label": "local-only guard"
@@ -324,7 +324,7 @@
   "boundaries": [
     {
       "kind": "region",
-      "label": "Node.js process · src/server.js (local or Cloud Run)",
+      "label": "Node.js process · server/server.js",
       "wraps": [
         "subscribers",
         "parsing",
@@ -457,10 +457,10 @@
       "dot": "cyan",
       "title": "Where it runs",
       "items": [
-        "Same code locally (node src/server.js or Docker) and on Cloud Run, port 8282",
+        "Same code locally (npm start or Docker) and on Cloud Run, port 8282",
         "Control panel (local only) starts the transit server and the client pages server",
         "Clients pick a server with ?server=local | remote | host:port",
-        "Push to main → Cloud Build → Artifact Registry → Cloud Run"
+        "Push to main → Cloud Build → Cloud Run service transitproject (europe-west1)"
       ]
     },
     {

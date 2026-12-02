@@ -37,7 +37,7 @@ Add `?server=` to the page address:
 | `?server=remote` | Cloud Run: `wss://transitproject-763503917257.europe-west1.run.app` |
 | `?server=host:port` or a full URL | that server |
 
-The presets are in `SERVER_PRESETS` in [`../public/shared/server-select.js`](../public/shared/server-select.js), shared with the server's own display. In v1 the
+The presets are in `SERVER_PRESETS` in [`../shared/server-select.js`](../shared/server-select.js), shared with the server's own display. In v1 the
 **Local server** and **Cloud Run** buttons fill in the URL field.
 
 A page served over `https` can only connect to `wss://` servers, so `?server=local` works
