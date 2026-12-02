@@ -1,5 +1,5 @@
 /* global TransitServerSelect */
-// Server choice (?server=...): public/shared/server-select.js, standalone default.
+// Server choice (?server=...): shared/server-select.js, standalone default.
 const wsUrlInput = document.getElementById("wsUrl");
 const connectBtn = document.getElementById("connectBtn");
 const disconnectBtn = document.getElementById("disconnectBtn");

@@ -1,12 +1,12 @@
 /**
- * Publish a capture from scripts/capture-feed.js over ZeroMQ, at 1x speed, so one
+ * Publish a capture from tools/capture-feed.js over ZeroMQ, at 1x speed, so one
  * or more servers can consume it instead of the live GOVI feed.
  *
- *   node scripts/replay-feed.js <capture.jsonl> <startAtEpochMs> [rigPort] [turboPort] [tailSeconds]
+ *   node tools/replay-feed.js <capture.jsonl> <startAtEpochMs> [rigPort] [turboPort] [tailSeconds]
  *
  * Point servers at it with ZMQ_ENDPOINT=tcp://<host>:<rigPort> and
  * ZMQ_TURBO_ENDPOINT=tcp://<host>:<turboPort>, and start them with
- * scripts/clock-shift.js and CLOCK_OFFSET_MS = header.startedAt - startAtEpochMs.
+ * tools/clock-shift.js and CLOCK_OFFSET_MS = header.startedAt - startAtEpochMs.
  * Servers must be connected before startAt (ZeroMQ drops frames for late joiners).
  */
 const fs = require("fs");

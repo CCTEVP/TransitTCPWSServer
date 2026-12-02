@@ -113,7 +113,8 @@ const arrivedCountdownDueAtMs = new Map();
 const upcomingByStop = new Map();
 
 const app = express();
-const publicDir = path.join(__dirname, "..", "public");
+const publicDir = path.join(__dirname, "public");
+const sharedDir = path.join(__dirname, "..", "shared");
 const contentDir = path.join(publicDir, "content");
 
 app.get("/", (req, res) => {
@@ -127,6 +128,10 @@ app.get(["/content", "/content/"], (req, res) => {
 });
 app.use("/content", express.static(path.join(contentDir, "transit", "v4")));
 app.use("/content", express.static(contentDir));
+// Server-selection script shared with the standalone clients (shared/).
+app.use("/shared", express.static(sharedDir));
+// Server-selection script shared with the standalone clients (shared/).
+app.use("/shared", express.static(sharedDir));
 app.use(express.static(publicDir));
 
 const server = http.createServer(app);

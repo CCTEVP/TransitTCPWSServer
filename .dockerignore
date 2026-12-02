@@ -7,7 +7,7 @@ README.md
 
 # Not needed in the Cloud Run image
 clients/
-launcher/
+control-panel/
 control-panel.cmd
 captures/
 docs/

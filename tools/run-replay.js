@@ -2,10 +2,10 @@
  * Replay one capture into two server images side by side and compare what the
  * display would receive. Needs Docker; nothing connects to the live feed.
  *
- *   node scripts/run-replay.js <capture.jsonl> <imageA> <imageB> [A:KEY=VALUE ...] [B:KEY=VALUE ...]
- *   e.g. node scripts/run-replay.js captures/feed-15min.jsonl transit-tcp-ws-server:main transit-tcp-ws-server:replay
+ *   node tools/run-replay.js <capture.jsonl> <imageA> <imageB> [A:KEY=VALUE ...] [B:KEY=VALUE ...]
+ *   e.g. node tools/run-replay.js captures/feed-15min.jsonl transit-tcp-ws-server:main transit-tcp-ws-server:replay
  *
- * The publisher runs in imageB with scripts/replay-feed.js mounted, so any image works.
+ * The publisher runs in imageB with tools/replay-feed.js mounted, so any image works.
  * Server settings come from .env (parsed with dotenv, so quoted values work).
  * A:/B: arguments override one setting for that side only, e.g. compare a config
  * change on the same image: ... img img B:ZMQ_TURBO_ON_DEMAND=false
@@ -110,14 +110,13 @@ async function main() {
       "-p",
       `${server.port}:8282`,
       "-v",
-      `${path.join(root, "scripts", "clock-shift.js")}:/replay/clock-shift.js:ro`,
+      `${path.join(root, "tools", "clock-shift.js")}:/replay/clock-shift.js:ro`,
       ...envArgs,
-      "--entrypoint",
-      "node",
+      // Preload the clock shift but keep the image's own start command, so images
+      // from before and after the folder reorganisation both work.
+      "-e",
+      "NODE_OPTIONS=--require /replay/clock-shift.js",
       server.image,
-      "--require",
-      "/replay/clock-shift.js",
-      "src/server.js",
     ]);
   }
 
@@ -132,7 +131,7 @@ async function main() {
     `${captureDir}:/captures:ro`,
     // Mount the publisher so any image with zeromq installed can run it.
     "-v",
-    `${path.join(root, "scripts", "replay-feed.js")}:/replay/replay-feed.js:ro`,
+    `${path.join(root, "tools", "replay-feed.js")}:/replay/replay-feed.js:ro`,
     "-e",
     "NODE_PATH=/app/node_modules",
     "--entrypoint",

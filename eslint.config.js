@@ -6,10 +6,10 @@ module.exports = [
   {
     // Server, tests, probe scripts and this config run on Node (CommonJS).
     files: [
-      "src/**/*.js",
+      "server/server.js",
       "test/**/*.js",
-      "scripts/**/*.js",
-      "launcher/*.js",
+      "tools/**/*.js",
+      "control-panel/*.js",
       "clients/server.js",
       "eslint.config.js",
     ],
@@ -21,7 +21,7 @@ module.exports = [
   },
   {
     // Displays, standalone clients and the control panel page are plain browser scripts.
-    files: ["public/**/*.js", "clients/v*/**/*.js", "launcher/public/**/*.js"],
+    files: ["server/public/**/*.js", "shared/**/*.js", "clients/v*/**/*.js", "control-panel/public/**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "script",

@@ -1,10 +1,10 @@
 /**
  * Preload that shifts the process clock so a replayed capture looks live.
  *
- *   CLOCK_OFFSET_MS=<captureStart - replayStart> node --require ./scripts/clock-shift.js src/server.js
+ *   CLOCK_OFFSET_MS=<captureStart - replayStart> node --require ./tools/clock-shift.js server/server.js
  *
  * Only "now" moves (Date.now() and new Date() without arguments). Timers keep
- * real durations, so the replay must run at 1x speed (scripts/replay-feed.js).
+ * real durations, so the replay must run at 1x speed (tools/replay-feed.js).
  */
 const offset = Number(process.env.CLOCK_OFFSET_MS || 0);
 

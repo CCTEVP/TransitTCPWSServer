@@ -1,6 +1,6 @@
 /**
  * Which transit server a page connects to. Shared by the display
- * (public/content/transit/v4) and the standalone clients (clients/v1-v3).
+ * (server/public/content/transit/v4) and the standalone clients (clients/v1-v3).
  *
  * From the page URL:
  *   ?server=local   -> ws://localhost:8282

@@ -31,7 +31,7 @@ const {
   containsNoTrainSignal,
   isAllowedRetCommand,
   compareUpcoming,
-} = require("../src/server.js");
+} = require("../server/server.js");
 
 test("compareUpcoming orders by ETA, then vehicle number, with a stable tie", () => {
   const entries = [

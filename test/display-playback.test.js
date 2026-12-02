@@ -6,10 +6,11 @@ const vm = require("node:vm");
 
 // Loads the /content display script (public/content/transit/v4/app.js) against
 // fake DOM, media and WebSocket objects, so playback races can be driven step by step.
-const SHARED_PATH = path.join(__dirname, "..", "public", "shared", "server-select.js");
+const SHARED_PATH = path.join(__dirname, "..", "shared", "server-select.js");
 const APP_PATH = path.join(
   __dirname,
   "..",
+  "server",
   "public",
   "content",
   "transit",

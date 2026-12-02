@@ -1,5 +1,5 @@
 /* global TransitServerSelect */
-// Server choice (?server=...): public/shared/server-select.js, standalone default.
+// Server choice (?server=...): shared/server-select.js, standalone default.
 const WS_URL = `${TransitServerSelect.resolveServerBase("standalone")}/content`;
 const RECONNECT_DELAY_MS = 3000;
 const HEARTBEAT_TIMEOUT_MS = 35000;

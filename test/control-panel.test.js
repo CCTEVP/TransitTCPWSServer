@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const http = require("node:http");
 const path = require("node:path");
 
-const { createControlPanel } = require("../launcher/server.js");
+const { createControlPanel } = require("../control-panel/server.js");
 
 const FIXTURE = path.join(__dirname, "fixtures", "fake-service.js");
 

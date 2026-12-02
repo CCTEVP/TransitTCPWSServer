@@ -26,7 +26,7 @@ function defaultServices(env = { ...readEnv(), ...process.env }) {
       name: "Transit server",
       description: "Feeds → RET commands → WebSocket. Serves the dashboard and display.",
       cwd: ROOT,
-      script: "src/server.js",
+      script: "server/server.js",
       port: transitPort,
       healthPath: "/api/status",
       env: { PORT: String(transitPort) },

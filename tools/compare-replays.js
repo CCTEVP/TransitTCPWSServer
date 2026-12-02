@@ -1,7 +1,7 @@
 /**
  * Compare the display commands two servers sent for the same replay.
  *
- *   node scripts/compare-replays.js <a.jsonl> <b.jsonl> [toleranceSeconds]
+ *   node tools/compare-replays.js <a.jsonl> <b.jsonl> [toleranceSeconds]
  *
  * Aligns both RET command timelines (command + vehicle, longest common
  * subsequence) so an extra or missing tram shows up as one block instead of

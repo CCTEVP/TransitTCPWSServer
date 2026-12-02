@@ -5,17 +5,17 @@
  *   CLIENT_PORT=9000 node clients/server.js
  *
  * No dependencies. Serves files under clients/ plus the shared server-selection
- * script (public/shared, at /public/shared/ so the pages' relative path works both
- * here and from disk), never dot-folders such as .ref (design sources). Supports
- * HTTP Range for video and lists the clients at /.
+ * script (shared/, at /shared/ so the pages' relative path works both here and
+ * from disk), never dot-folders such as .ref (design sources). Supports HTTP Range
+ * for video and lists the clients at /.
  */
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
 
 const DEFAULT_PORT = 8484;
-const SHARED_PREFIX = "/public/shared/";
-const SHARED_DIR = path.join(__dirname, "..", "public", "shared");
+const SHARED_PREFIX = "/shared/";
+const SHARED_DIR = path.join(__dirname, "..", "shared");
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",

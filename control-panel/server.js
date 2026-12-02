@@ -1,9 +1,9 @@
 /**
  * Control panel: start, stop and watch every local service from one page.
  *
- *   node launcher/server.js           # http://127.0.0.1:8181
- *   node launcher/server.js --open    # and open it in the browser
- *   PANEL_PORT=9100 node launcher/server.js
+ *   node control-panel/server.js           # http://127.0.0.1:8181
+ *   node control-panel/server.js --open    # and open it in the browser
+ *   PANEL_PORT=9100 node control-panel/server.js
  *
  * Listens on 127.0.0.1 only. Services run as child processes of the panel and
  * stop when it exits. A service whose port is already answering (for example a

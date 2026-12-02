@@ -1,8 +1,8 @@
 /**
  * Record what a running server sends to display clients during a replay.
  *
- *   node scripts/record-commands.js <baseWsUrl> <seconds> <out.jsonl>
- *   e.g. node scripts/record-commands.js ws://localhost:8081 1000 captures/main.jsonl
+ *   node tools/record-commands.js <baseWsUrl> <seconds> <out.jsonl>
+ *   e.g. node tools/record-commands.js ws://localhost:8081 1000 captures/main.jsonl
  *
  * Connects to /content (what the display sees), retrying until the server is up,
  * and writes every message with the real arrival time.

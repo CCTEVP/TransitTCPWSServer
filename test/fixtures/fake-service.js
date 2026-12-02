@@ -1,4 +1,4 @@
-// Minimal service for launcher tests: answers /health on FAKE_PORT and logs one line.
+// Minimal service for control panel tests: answers /health on FAKE_PORT and logs one line.
 const http = require("http");
 
 const port = Number(process.env.FAKE_PORT);

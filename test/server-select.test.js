@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 // One server-selection script serves the display (same-origin default) and the
 // standalone clients (local on localhost / file, Cloud Run otherwise).
-const SCRIPT = path.join(__dirname, "..", "public", "shared", "server-select.js");
+const SCRIPT = path.join(__dirname, "..", "shared", "server-select.js");
 
 function resolveFor(href, mode) {
   const url = new URL(href);
@@ -45,10 +45,10 @@ test("?server accepts a host, an http(s) URL or a ws(s) URL", () => {
 
 test("every page that connects loads the shared script before its app", () => {
   const pages = {
-    "public/content/transit/v4/index.html": "/shared/server-select.js",
-    "clients/v1/index.html": "../../public/shared/server-select.js",
-    "clients/v2/index.html": "../../public/shared/server-select.js",
-    "clients/v3/index.html": "../../public/shared/server-select.js",
+    "server/public/content/transit/v4/index.html": "/shared/server-select.js",
+    "clients/v1/index.html": "../../shared/server-select.js",
+    "clients/v2/index.html": "../../shared/server-select.js",
+    "clients/v3/index.html": "../../shared/server-select.js",
   };
   for (const [page, src] of Object.entries(pages)) {
     const html = fs.readFileSync(path.join(__dirname, "..", page), "utf8");

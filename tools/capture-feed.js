@@ -1,7 +1,7 @@
 /**
- * Record live RIG and GOVI (turbo) frames for later replay (scripts/replay-feed.js).
+ * Record live RIG and GOVI (turbo) frames for later replay (tools/replay-feed.js).
  *
- *   node scripts/capture-feed.js <seconds> <out.jsonl>
+ *   node tools/capture-feed.js <seconds> <out.jsonl>
  *
  * Uses ZMQ_ENDPOINT/ZMQ_TOPICS and ZMQ_TURBO_ENDPOINT/ZMQ_TURBO_TOPICS from the
  * environment (same defaults as the server). Only frames that mention one of the

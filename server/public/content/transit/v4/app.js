@@ -1,5 +1,5 @@
 /* global TransitServerSelect */
-// Server choice (?server=...): public/shared/server-select.js, same-origin default.
+// Server choice (?server=...): shared/server-select.js, same-origin default.
 const WS_URL = `${TransitServerSelect.resolveServerBase("same-origin")}/content`;
 const RECONNECT_DELAY_MS = 3000;
 // Must be > server WS_PING_INTERVAL_MS (default 25s). JSON heartbeats reset this.

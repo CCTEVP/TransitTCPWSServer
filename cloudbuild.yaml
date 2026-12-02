@@ -2,8 +2,9 @@ options:
   logging: CLOUD_LOGGING_ONLY
 
 substitutions:
-  _SERVICE: transit-tcp-ws-server
-  _REGION: europe-west4
+  # The Cloud Run service the clients call: transitproject-<project number>.europe-west1.run.app
+  _SERVICE: transitproject
+  _REGION: europe-west1
   _REPOSITORY: cloud-run-source-deploy
   _ZMQ_ENDPOINT: tcp://pubsub.besteffort.ndovloket.nl:7658
   _ZMQ_TOPICS: /RIG/KV17cvlinfo,/RIG/KV6posinfo

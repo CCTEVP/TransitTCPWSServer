@@ -2,15 +2,15 @@
   "name": "transit-tcp-ws-server",
   "version": "1.0.0",
   "description": "Bridge NDOV ZeroMQ TCP realtime feeds to WebSocket clients",
-  "main": "src/server.js",
+  "main": "server/server.js",
   "type": "commonjs",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js",
     "test": "node --test \"test/*.test.js\"",
     "lint": "eslint .",
     "start:clients": "node clients/server.js",
-    "panel": "node launcher/server.js --open"
+    "panel": "node control-panel/server.js --open"
   },
   "keywords": [
     "ndov",
