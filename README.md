@@ -5,6 +5,18 @@ tram stop (Beurs, Rotterdam by default) and pushes them to browsers over WebSock
 A display page plays a video per state; an operator dashboard shows what the server
 sees.
 
+| Folder | What it is | Port |
+|---|---|---|
+| `src/` | Transit server: feeds → commands → WebSocket, dashboard and display pages | 8282 |
+| `clients/` | Standalone clients v1–v3 and their static server ([clients/README.md](clients/README.md)) | 8484 |
+| `launcher/` | Control panel that starts, stops and watches both services | 8181 |
+| `public/` | Pages the transit server serves (dashboard, display v4) | |
+| `scripts/` | Feed capture, replay and probe tools | |
+| `docs/architecture/` | Architecture diagram (archify source, SVG, interactive HTML) | |
+
+The clients were merged in from the former TransitWSClient repository with their full
+history (`git log --follow clients/v3/app.js`).
+
 ## Architecture
 
 <picture>
@@ -83,16 +95,38 @@ Clients choose their server from the page address:
 | `?server=host:port` or a full URL | that server |
 
 Example: `http://localhost:8282/content/?server=remote` shows the remote server's state
-on a locally served display. The standalone clients (v1 inspector, v2 images, v3 videos)
-live in the [TransitWSClient](https://github.com/CCTEVP/TransitWSClient) repository and
-connect to `/content` the same way.
+on a locally served display. The standalone clients in `clients/` (v1 inspector, v2
+images, v3 videos) connect to `/content` the same way; serve them with
+`npm run start:clients` and open http://localhost:8484.
 
 ## Run locally
 
 ```bash
 npm install
 copy .env.example .env      # then adjust stops, lines, timings
-npm start                   # or: npm run dev (restarts on change)
+```
+
+### Control panel (recommended)
+
+Double-click `control-panel.cmd`, or run:
+
+```bash
+npm run panel               # opens http://localhost:8181
+```
+
+The panel lists each service with its status, Start / Stop / Restart buttons, links
+(dashboard, display, status JSON, client pages) and its live log. **Start all** brings up
+the transit server and the client server. A port that is already answered by something
+you started yourself shows as "Running elsewhere" and is left alone. Ports come from
+`.env` (`PORT`, `CLIENT_PORT`); the panel's own port is `PANEL_PORT` (default 8181).
+The panel listens on 127.0.0.1 only. Closing its window, or Ctrl+C, stops every service it
+started.
+
+### One service at a time
+
+```bash
+npm start                   # transit server; or: npm run dev (restarts on change)
+npm run start:clients       # client pages on http://localhost:8484
 ```
 
 Open http://localhost:8282 (dashboard) and http://localhost:8282/content (display).
@@ -135,6 +169,8 @@ Set in `.env` locally and in `cloudbuild.yaml` substitutions for Cloud Run.
 | `TRANSIT_TIMEZONE` | `Europe/Amsterdam` | time zone of feed wall-clock times |
 | `MAX_PAYLOAD_BYTES` | `200000` | drop larger frames before decoding |
 | `WS_PING_INTERVAL_MS` | `25000` | WebSocket ping and heartbeat interval |
+| `CLIENT_PORT` | `8484` | client pages server (`clients/server.js`) |
+| `PANEL_PORT` | `8181` | control panel (`launcher/server.js`) |
 
 GOVI fair use allows one connection per datastream per consumer, so avoid running
 several servers against the live feed at once.
@@ -142,7 +178,7 @@ several servers against the live feed at once.
 ## Development checks
 
 ```bash
-npm test        # unit tests: server helpers, display playback, server selection
+npm test        # unit tests: server helpers, display, server selection, client server, control panel
 npm run lint    # ESLint: undefined variables, unused values
 ```
 

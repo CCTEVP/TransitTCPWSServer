@@ -4,3 +4,11 @@ npm-debug.log
 .git
 .gitignore
 README.md
+
+# Not needed in the Cloud Run image
+clients/
+launcher/
+control-panel.cmd
+captures/
+docs/
+.archify/

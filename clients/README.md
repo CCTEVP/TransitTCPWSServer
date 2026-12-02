@@ -1,10 +1,9 @@
 # Transit WebSocket clients
 
-Browser clients for the [Transit TCP → WebSocket bridge](https://github.com/CCTEVP/TransitTCPWSServer).
-Each one connects to the server's `/content` WebSocket channel and reacts to four
-display commands. The server's README has the
-[architecture diagram](https://github.com/CCTEVP/TransitTCPWSServer#architecture) and the
-[message format](https://github.com/CCTEVP/TransitTCPWSServer#endpoints).
+Browser clients for the [Transit TCP → WebSocket bridge](../README.md). Each one connects
+to the transit server's `/content` WebSocket channel and reacts to four display
+commands. The main README has the [architecture diagram](../README.md#architecture) and
+the [message format](../README.md#endpoints).
 
 | Folder | What it shows |
 |---|---|
@@ -46,9 +45,18 @@ from a local page, not from a hosted one.
 
 ## Running
 
-Open `index.html` from a folder directly, or serve the repository with any static server
-and open, for example, `http://localhost:5500/v3/?server=local`. Start the server first
-(`npm start` in TransitTCPWSServer, port 8282).
+From the repository root, either use the control panel (`npm run panel` or
+`control-panel.cmd`, then **Start all**), or start the two servers yourself:
+
+```bash
+npm start               # transit server, port 8282
+npm run start:clients   # these pages, http://localhost:8484
+```
+
+http://localhost:8484 lists the clients with Default / Local server / Cloud Run links.
+`server.js` serves only this folder, never the `.ref` design files, and supports byte
+ranges so the videos can seek and loop. Opening an `index.html` straight from disk also
+works.
 
 v2 and v3 reconnect automatically after a dropped connection or when the server's
 heartbeat stops arriving. v1 connects only when you press **Connect**.

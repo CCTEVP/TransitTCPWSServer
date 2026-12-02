@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Transit control panel</title>
+    <link rel="stylesheet" href="/panel.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div>
+        <h1>Transit control panel</h1>
+        <p class="sub">Start, stop and watch the local services.</p>
+      </div>
+      <div class="bar-actions">
+        <button type="button" class="btn" data-all="start">Start all</button>
+        <button type="button" class="btn" data-all="stop">Stop all</button>
+      </div>
+    </header>
+
+    <main>
+      <p id="notice" class="notice" role="status" hidden></p>
+      <section id="services" class="services" aria-live="polite"></section>
+    </main>
+
+    <template id="service-template">
+      <article class="service">
+        <div class="service-head">
+          <div class="service-title">
+            <h2 data-field="name"></h2>
+            <span class="pill" data-field="state"></span>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn primary" data-action="start">Start</button>
+            <button type="button" class="btn" data-action="restart">Restart</button>
+            <button type="button" class="btn" data-action="stop">Stop</button>
+          </div>
+        </div>
+        <p class="description" data-field="description"></p>
+        <p class="meta" data-field="meta"></p>
+        <nav class="links" data-field="links" aria-label="Service links"></nav>
+        <details class="logs">
+          <summary>Logs</summary>
+          <pre data-field="logs"></pre>
+        </details>
+      </article>
+    </template>
+
+    <script src="/panel.js"></script>
+  </body>
+</html>

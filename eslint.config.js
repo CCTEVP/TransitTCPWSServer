@@ -5,7 +5,14 @@ module.exports = [
   js.configs.recommended,
   {
     // Server, tests, probe scripts and this config run on Node (CommonJS).
-    files: ["src/**/*.js", "test/**/*.js", "scripts/**/*.js", "eslint.config.js"],
+    files: [
+      "src/**/*.js",
+      "test/**/*.js",
+      "scripts/**/*.js",
+      "launcher/*.js",
+      "clients/server.js",
+      "eslint.config.js",
+    ],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "commonjs",
@@ -13,8 +20,8 @@ module.exports = [
     },
   },
   {
-    // Display and airport clients are plain browser scripts.
-    files: ["public/**/*.js"],
+    // Displays, standalone clients and the control panel page are plain browser scripts.
+    files: ["public/**/*.js", "clients/v*/**/*.js", "launcher/public/**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "script",
