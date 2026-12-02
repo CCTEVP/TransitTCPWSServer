@@ -4,49 +4,57 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-// The display picks its server from ?server=...; default is the page's own origin,
-// so the same files work when served locally and from Cloud Run.
-const APP_PATH = path.join(__dirname, "..", "public", "content", "transit", "v4", "app.js");
+// One server-selection script serves the display (same-origin default) and the
+// standalone clients (local on localhost / file, Cloud Run otherwise).
+const SCRIPT = path.join(__dirname, "..", "public", "shared", "server-select.js");
 
-function resolveFor(href) {
-  const source = fs.readFileSync(APP_PATH, "utf8");
-  const start = source.indexOf("const SERVER_PRESETS");
-  const end = source.indexOf("const WS_URL");
-  assert.ok(start >= 0 && end > start, "server selector not found in app.js");
-
+function resolveFor(href, mode) {
   const url = new URL(href);
   const context = vm.createContext({
     URLSearchParams,
-    location: {
-      protocol: url.protocol,
-      host: url.host,
-      hostname: url.hostname,
-      search: url.search,
-    },
+    location: { protocol: url.protocol, host: url.host, hostname: url.hostname, search: url.search },
   });
-  vm.runInContext(source.slice(start, end), context);
-  return vm.runInContext("resolveServerBase()", context);
+  vm.runInContext(fs.readFileSync(SCRIPT, "utf8"), context);
+  return context.TransitServerSelect.resolveServerBase(mode);
 }
 
-test("defaults to the server that served the page", () => {
-  assert.equal(resolveFor("http://localhost:8282/content/"), "ws://localhost:8282");
-  assert.equal(
-    resolveFor("https://transit.example.run.app/content/"),
-    "wss://transit.example.run.app",
-  );
+test("same-origin pages default to the server that served them", () => {
+  assert.equal(resolveFor("http://localhost:8282/content/", "same-origin"), "ws://localhost:8282");
+  assert.equal(resolveFor("https://transit.example.run.app/content/", "same-origin"), "wss://transit.example.run.app");
 });
 
-test("?server=local and ?server=remote pick the presets", () => {
-  assert.equal(resolveFor("http://localhost:8282/content/?server=local"), "ws://localhost:8282");
-  assert.match(
-    resolveFor("http://localhost:8282/content/?server=remote"),
-    /^wss:\/\/.+\.run\.app$/,
-  );
+test("standalone pages default to local on localhost or a file, Cloud Run elsewhere", () => {
+  assert.equal(resolveFor("http://localhost:8484/v3/", "standalone"), "ws://localhost:8282");
+  assert.equal(resolveFor("file:///E:/clients/v3/index.html", "standalone"), "ws://localhost:8282");
+  assert.match(resolveFor("https://displays.example.com/v3/", "standalone"), /^wss:\/\/.+\.run\.app$/);
+});
+
+test("?server=local and ?server=remote pick the presets in either mode", () => {
+  for (const mode of ["same-origin", "standalone"]) {
+    assert.equal(resolveFor("https://displays.example.com/?server=local", mode), "ws://localhost:8282");
+    assert.match(resolveFor("http://localhost:8282/?server=remote", mode), /^wss:\/\/.+\.run\.app$/);
+  }
 });
 
 test("?server accepts a host, an http(s) URL or a ws(s) URL", () => {
-  assert.equal(resolveFor("http://localhost:8282/?server=192.168.1.20:8282"), "ws://192.168.1.20:8282");
-  assert.equal(resolveFor("https://a.run.app/?server=b.run.app"), "wss://b.run.app");
-  assert.equal(resolveFor("http://localhost:8282/?server=https://b.run.app/"), "wss://b.run.app");
-  assert.equal(resolveFor("http://localhost:8282/?server=wss://b.run.app/content"), "wss://b.run.app");
+  assert.equal(resolveFor("http://localhost:8282/?server=192.168.1.20:8282", "same-origin"), "ws://192.168.1.20:8282");
+  assert.equal(resolveFor("https://a.run.app/?server=b.run.app", "same-origin"), "wss://b.run.app");
+  assert.equal(resolveFor("http://localhost:8282/?server=https://b.run.app/", "same-origin"), "wss://b.run.app");
+  assert.equal(resolveFor("http://localhost:8282/?server=wss://b.run.app/content", "same-origin"), "wss://b.run.app");
+});
+
+test("every page that connects loads the shared script before its app", () => {
+  const pages = {
+    "public/content/transit/v4/index.html": "/shared/server-select.js",
+    "clients/v1/index.html": "../../public/shared/server-select.js",
+    "clients/v2/index.html": "../../public/shared/server-select.js",
+    "clients/v3/index.html": "../../public/shared/server-select.js",
+  };
+  for (const [page, src] of Object.entries(pages)) {
+    const html = fs.readFileSync(path.join(__dirname, "..", page), "utf8");
+    const shared = html.indexOf(`src="${src}"`);
+    const app = html.search(/src="(\.\/)?app\.js"/);
+    assert.ok(shared >= 0, `${page} loads ${src}`);
+    assert.ok(shared < app, `${page} loads the shared script before app.js`);
+  }
 });

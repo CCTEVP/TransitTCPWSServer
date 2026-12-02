@@ -81,6 +81,17 @@ test("parseRange handles suffix, open-ended and invalid ranges", () => {
   assert.equal(parseRange("items=0-1", 100), null);
 });
 
+test("serves the shared server-selection script, but nothing else from public/", async () => {
+  const shared = await get("/public/shared/server-select.js");
+  assert.equal(shared.status, 200);
+  assert.match(shared.headers["content-type"], /^text\/javascript/);
+  assert.match(shared.body.toString(), /TransitServerSelect/);
+
+  assert.equal((await get("/public/index.html")).status, 404);
+  assert.equal((await get("/public/shared/../../src/server.js")).status, 404);
+  assert.equal((await get("/public/shared/%2e%2e/index.html")).status, 404);
+});
+
 test("health check answers ok", async () => {
   const res = await get("/healthz");
   assert.equal(res.status, 200);

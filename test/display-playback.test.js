@@ -6,6 +6,7 @@ const vm = require("node:vm");
 
 // Loads the /content display script (public/content/transit/v4/app.js) against
 // fake DOM, media and WebSocket objects, so playback races can be driven step by step.
+const SHARED_PATH = path.join(__dirname, "..", "public", "shared", "server-select.js");
 const APP_PATH = path.join(
   __dirname,
   "..",
@@ -131,6 +132,8 @@ function loadDisplay() {
     setInterval: () => 0,
     clearInterval() {},
   });
+  // The page loads the shared server-selection script before app.js.
+  vm.runInContext(fs.readFileSync(SHARED_PATH, "utf8"), context, { filename: SHARED_PATH });
   vm.runInContext(fs.readFileSync(APP_PATH, "utf8"), context, {
     filename: APP_PATH,
   });

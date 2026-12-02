@@ -4,14 +4,18 @@
  *   node clients/server.js            # http://localhost:8484
  *   CLIENT_PORT=9000 node clients/server.js
  *
- * No dependencies. Serves files under clients/ only, never dot-folders such as
- * .ref (design sources), supports HTTP Range for video, and lists the clients at /.
+ * No dependencies. Serves files under clients/ plus the shared server-selection
+ * script (public/shared, at /public/shared/ so the pages' relative path works both
+ * here and from disk), never dot-folders such as .ref (design sources). Supports
+ * HTTP Range for video and lists the clients at /.
  */
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
 
 const DEFAULT_PORT = 8484;
+const SHARED_PREFIX = "/public/shared/";
+const SHARED_DIR = path.join(__dirname, "..", "public", "shared");
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -130,8 +134,9 @@ function parseRange(header, size) {
   return { start, end };
 }
 
-function createClientServer({ root = __dirname } = {}) {
+function createClientServer({ root = __dirname, sharedDir = SHARED_DIR } = {}) {
   const rootDir = path.resolve(root);
+  const sharedRoot = path.resolve(sharedDir);
 
   return http.createServer((req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -150,7 +155,9 @@ function createClientServer({ root = __dirname } = {}) {
       return;
     }
 
-    const filePath = resolveFile(rootDir, url.pathname);
+    const filePath = url.pathname.startsWith(SHARED_PREFIX)
+      ? resolveFile(sharedRoot, url.pathname.slice(SHARED_PREFIX.length))
+      : resolveFile(rootDir, url.pathname);
     if (!filePath) {
       sendText(res, 404, "Not found");
       return;
