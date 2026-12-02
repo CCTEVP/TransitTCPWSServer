@@ -7,10 +7,11 @@ sees.
 
 | Folder | What it is | Port |
 |---|---|---|
-| `server/` | Transit server (`server.js`: feeds → commands → WebSocket) and the pages it serves (`public/`: dashboard, display v4). This is what Cloud Run runs | 8282 |
-| `clients/` | Standalone clients v1–v3 and their static server ([clients/README.md](clients/README.md)) | 8484 |
+| `server/` | Transit server (`server.js`: feeds → commands → WebSocket, `clients-proxy.js`) and the pages it serves (`public/`: dashboard, display v4). Cloud Run ingress container | 8282 |
+| `clients/` | Standalone clients v1–v3 and their static server ([clients/README.md](clients/README.md)). Cloud Run sidecar | 8484 |
 | `control-panel/` | Local launcher that starts, stops and watches both servers | 8181 |
 | `shared/` | `server-select.js`, used by every page that connects; both servers serve it at `/shared/` | |
+| `deploy/` | `render-service.js`: builds the two-container Cloud Run service definition | |
 | `tools/` | Feed capture and replay, arrival monitor | |
 | `test/` | Unit tests (`npm test`) | |
 | `docs/architecture/` | Architecture diagram (archify source, SVG, interactive HTML) | |
@@ -22,14 +23,14 @@ history (`git log --follow clients/v3/app.js`).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/transit-architecture.dark.svg">
-  <img alt="Architecture: NDOV RIG and GOVI KV8 feeds over ZeroMQ into the Node.js server (feed subscribers, message parsing, upcoming forecasts, RET state engine), which pushes RET commands through the WebSocket hub to the display player and standalone clients (/content) and the status dashboard (/control). The HTTP server serves the dashboard, display and /api/status; the client pages server serves the standalone clients; the control panel starts both servers and checks their health." src="docs/architecture/transit-architecture.light.svg">
+  <img alt="Architecture: one Cloud Run instance (transitproject) with two containers. In the transit container, NDOV RIG and GOVI KV8 feeds arrive over ZeroMQ at the feed subscribers, then message parsing, upcoming forecasts and the RET state engine, which pushes RET commands through the WebSocket hub to the display player and standalone clients (/content) and the status dashboard (/control). Its HTTP server serves the dashboard, display and /api/status and relays /clients/* to the client pages sidecar. The local-only control panel starts both servers when running locally." src="docs/architecture/transit-architecture.light.svg">
 </picture>
 
-Everything inside the frame is one Node.js process (`server/server.js`), the same locally
-and on Cloud Run. On the right are the local-only helpers: the control panel starts the
-transit server and the client pages server, which serves the standalone clients; those
-clients listen on `/content` like the display. Solid arrows are data flow; dashed arrows
-are page loads and process control.
+The outer frame is one Cloud Run instance of the `transitproject` service. Its inner
+frame is the transit container (`server/server.js`); beside it runs the client pages
+sidecar, reachable only on `localhost`, to which the transit server relays `/clients/*`.
+Locally the same two servers run as separate processes, started by the control panel.
+Solid arrows are data flow; dashed arrows are page loads and process control.
 Interactive version with links to the source lines: download
 [`docs/architecture/transit-architecture.html`](docs/architecture/transit-architecture.html)
 and open it in a browser. The diagram was made with [archify](https://github.com/tt-a1i/archify);
@@ -69,6 +70,7 @@ see [Updating the diagram](#updating-the-diagram).
 | `/content` | page | display player (`server/public/content/transit/v4`) |
 | `/api/status` | JSON | dashboard: feed state, counters, upcoming vehicles, clients |
 | `/shared/server-select.js` | script | server choice for the display (and the standalone clients) |
+| `/clients/` | pages | standalone clients, relayed to the client pages server (sidecar on Cloud Run) |
 | `ws://…/content` | WebSocket | displays: minimal commands, deduplicated |
 | `ws://…/control` | WebSocket | dashboard: full commands, feed rows, client events |
 
@@ -140,8 +142,17 @@ Open http://localhost:8282 (dashboard) and http://localhost:8282/content (displa
 If the `zeromq` native module crashes on your machine, run the service in Docker:
 
 ```bash
-docker build -t transit-tcp-ws-server:local .
+docker build -f server/Dockerfile -t transit-tcp-ws-server:local .
 docker run --rm -p 8282:8282 --env-file .env transit-tcp-ws-server:local
+```
+
+To try the Cloud Run pair locally (two containers sharing `localhost`, only the transit
+port published), then open http://localhost:8282/clients/:
+
+```bash
+docker build -f clients/Dockerfile -t transit-clients:local .
+docker run -d --name transit-clients -p 8282:8282 transit-clients:local
+docker run -d --name transit-server --network container:transit-clients --env-file .env transit-tcp-ws-server:local
 ```
 
 `docker --env-file` keeps quotes, so write `LINEPLANNINGNUMBERS=1###` (no quotes) in the
@@ -176,6 +187,7 @@ Set in `.env` locally and in `cloudbuild.yaml` substitutions for Cloud Run.
 | `MAX_PAYLOAD_BYTES` | `200000` | drop larger frames before decoding |
 | `WS_PING_INTERVAL_MS` | `25000` | WebSocket ping and heartbeat interval |
 | `CLIENT_PORT` | `8484` | client pages server (`clients/server.js`) |
+| `CLIENTS_UPSTREAM` | `http://127.0.0.1:8484` | where the transit server relays `/clients/*` |
 | `PANEL_PORT` | `8181` | control panel (`control-panel/server.js`) |
 
 GOVI fair use allows one connection per datastream per consumer, so avoid running
@@ -184,7 +196,7 @@ several servers against the live feed at once.
 ## Development checks
 
 ```bash
-npm test        # unit tests: server helpers, display, server selection, client server, control panel
+npm test        # unit tests: server helpers, display, server selection, client server and proxy, control panel, deploy definition
 npm run lint    # ESLint: undefined variables, unused values
 ```
 
@@ -201,8 +213,8 @@ docker run --rm --env-file .env -v "$PWD/captures:/captures" --entrypoint node \
   transit-tcp-ws-server:local tools/capture-feed.js 900 /captures/feed.jsonl
 
 # 2. Build the two versions to compare (here: main vs the working tree).
-git archive main | docker build -t transit-tcp-ws-server:main -
-docker build -t transit-tcp-ws-server:local .
+git archive main | docker build -t transit-tcp-ws-server:main -   # main before the reorganisation; later: add -f server/Dockerfile
+docker build -f server/Dockerfile -t transit-tcp-ws-server:local .
 
 # 3. Replay into both at 1x speed and compare (exit code 1 on any difference).
 node tools/run-replay.js captures/feed.jsonl transit-tcp-ws-server:main transit-tcp-ws-server:local
@@ -216,17 +228,41 @@ current. `captures/` is gitignored.
 
 ## Deployment (Cloud Run)
 
-Pushing to `main` deploys: Cloud Build builds the `Dockerfile`, pushes the image to
-Artifact Registry and deploys it to Cloud Run on port 8282 (`cloudbuild.yaml`).
-Day-to-day work happens on the `optimization` branch, so nothing deploys until it is
-merged.
+> **Status (December 2026):** the Cloud Run service is down and the project runs
+> locally, with the [control panel](#control-panel-recommended). The deployment below is
+> ready for when it comes back; until then `?server=remote` has nothing to connect to.
 
-It deploys the Cloud Run service `transitproject` in `europe-west1` (`_SERVICE`,
-`_REGION` in `cloudbuild.yaml`), the one the clients' `remote` preset calls at
-`transitproject-763503917257.europe-west1.run.app`. The image goes to
-`europe-west1-docker.pkg.dev/<project>/cloud-run-source-deploy`. The image holds only the
-transit server (`server/`, `shared/`, `tools/`); `.dockerignore` keeps the clients, the
-control panel and the docs out.
+Pushing to `main` deploys (`cloudbuild.yaml`). Day-to-day work happens on the
+`optimization` branch, so nothing deploys until it is merged.
+
+Everything runs in **one Cloud Run service**, `transitproject` in `europe-west1`
+(`_SERVICE`, `_REGION`), the one the clients' `remote` preset calls at
+`transitproject-763503917257.europe-west1.run.app`. Each instance has two containers:
+
+| Container | Image | Port | Role |
+|---|---|---|---|
+| `transit` | `server/Dockerfile` → `<repo>/transitproject` | 8282, ingress | feeds, WebSocket, dashboard, display; relays `/clients/*` |
+| `clients` | `clients/Dockerfile` → `<repo>/transitproject-clients` | 8484, `localhost` only | standalone client pages (sidecar) |
+
+`<repo>` is `europe-west1-docker.pkg.dev/<project>/cloud-run-source-deploy`. The control
+panel is not deployed: on Cloud Run the platform starts the containers.
+
+The build:
+
+1. builds and pushes both images;
+2. reads the live service (`gcloud run services describe`), so settings made elsewhere
+   (scaling, service account, CPU and memory) are kept;
+3. `deploy/render-service.js` writes the two-container definition: the transit container
+   starts after the sidecar's `/healthz` probe passes, the request timeout is 3600 s so
+   WebSocket clients are not cut after 5 minutes, and each setting from the substitutions
+   is passed as its own variable;
+4. `gcloud run services replace` applies it, and the service stays public
+   (`allUsers` → `roles/run.invoker`).
+
+The service consumes the feeds only while an instance runs. Cloud Run may scale it to
+zero or throttle CPU between requests when no display is connected; set minimum
+instances to 1 and CPU always allocated on the service if trams must be tracked
+continuously (the build keeps those settings).
 
 ### One-time Google Cloud setup
 

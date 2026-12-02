@@ -14,6 +14,10 @@ the [message format](../README.md#endpoints).
 The server also serves its own display at `/content` (v4: videos plus a 10 s countdown on
 ARRIVING); use that when you don't need a standalone page.
 
+On Cloud Run these pages are at `https://<service URL>/clients/`: `server.js` runs as a
+sidecar container next to the transit server, which relays `/clients/*` to it. Pages
+served there connect to that same server by default.
+
 ## Commands
 
 | Command | v2 / v3 shows |

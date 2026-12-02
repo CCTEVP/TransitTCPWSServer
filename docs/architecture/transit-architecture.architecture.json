@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Transit TCP → WebSocket bridge",
-    "output": ".archify/architecture-transit-20261202-120722/transit-architecture.html",
+    "output": ".archify/architecture-transit-20261202-132718/transit-architecture.html",
     "locale": "en",
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/CCTEVP/TransitTCPWSServer",
       "provider": "github",
       "link_mode": "web",
-      "revision": "7fcffe2f29e5cd49de179f6c53e1068d96ffe0b7"
+      "revision": "fd31f2b659a941ab4e037ad4041c09c81dc785fa"
     }
   },
   "layout": {
@@ -26,8 +26,8 @@
       "sources": [
         {
           "path": "server/server.js",
-          "line": 28,
-          "end_line": 30,
+          "line": 29,
+          "end_line": 31,
           "label": "endpoint + topics"
         }
       ]
@@ -41,8 +41,8 @@
       "sources": [
         {
           "path": "server/server.js",
-          "line": 31,
-          "end_line": 33,
+          "line": 32,
+          "end_line": 34,
           "label": "endpoint + topic"
         }
       ]
@@ -56,20 +56,20 @@
       "sources": [
         {
           "path": "server/server.js",
-          "line": 2433,
-          "end_line": 2552,
+          "line": 2434,
+          "end_line": 2553,
           "label": "RIG receive loop"
         },
         {
           "path": "server/server.js",
-          "line": 2554,
-          "end_line": 2648,
+          "line": 2555,
+          "end_line": 2649,
           "label": "GOVI receive loop"
         },
         {
           "path": "server/server.js",
-          "line": 665,
-          "end_line": 686,
+          "line": 666,
+          "end_line": 687,
           "label": "gzip decode"
         }
       ]
@@ -83,20 +83,20 @@
       "sources": [
         {
           "path": "server/server.js",
-          "line": 2119,
-          "end_line": 2147,
+          "line": 2120,
+          "end_line": 2148,
           "label": "RIG messages"
         },
         {
           "path": "server/server.js",
-          "line": 2149,
-          "end_line": 2206,
+          "line": 2150,
+          "end_line": 2207,
           "label": "GOVI messages"
         },
         {
           "path": "server/server.js",
-          "line": 1290,
-          "end_line": 1345,
+          "line": 1291,
+          "end_line": 1346,
           "label": "XML → commands"
         }
       ]
@@ -110,14 +110,14 @@
       "sources": [
         {
           "path": "server/server.js",
-          "line": 1418,
-          "end_line": 1478,
+          "line": 1419,
+          "end_line": 1479,
           "label": "forecast update"
         },
         {
           "path": "server/server.js",
-          "line": 1480,
-          "end_line": 1513,
+          "line": 1481,
+          "end_line": 1514,
           "label": "upsert"
         }
       ]
@@ -131,20 +131,20 @@
       "sources": [
         {
           "path": "server/server.js",
-          "line": 1003,
-          "end_line": 1105,
+          "line": 1004,
+          "end_line": 1106,
           "label": "stop events → RET"
         },
         {
           "path": "server/server.js",
-          "line": 1831,
-          "end_line": 1889,
+          "line": 1832,
+          "end_line": 1890,
           "label": "nearest-ETA check"
         },
         {
           "path": "server/server.js",
-          "line": 2048,
-          "end_line": 2079,
+          "line": 2049,
+          "end_line": 2080,
           "label": "emit command"
         }
       ]
@@ -158,20 +158,20 @@
       "sources": [
         {
           "path": "server/server.js",
-          "line": 547,
-          "end_line": 614,
+          "line": 548,
+          "end_line": 615,
           "label": "connect + replay"
         },
         {
           "path": "server/server.js",
-          "line": 502,
-          "end_line": 531,
+          "line": 503,
+          "end_line": 532,
           "label": "/content broadcast"
         },
         {
           "path": "server/server.js",
-          "line": 533,
-          "end_line": 541,
+          "line": 534,
+          "end_line": 542,
           "label": "/control broadcast"
         }
       ]
@@ -180,20 +180,26 @@
       "id": "http-server",
       "type": "backend",
       "label": "HTTP server",
-      "sublabel": "Express :8282 · pages + /api/status",
+      "sublabel": "Express :8282 · pages, /api/status, /clients relay",
       "explanation": "Serves the dashboard at /, the display at /content (public/content/transit/v4) and a JSON status snapshot at /api/status. Same process and port as the WebSocket hub.",
       "sources": [
         {
           "path": "server/server.js",
-          "line": 115,
-          "end_line": 135,
+          "line": 116,
+          "end_line": 136,
           "label": "routes"
         },
         {
           "path": "server/server.js",
-          "line": 459,
-          "end_line": 499,
+          "line": 460,
+          "end_line": 500,
           "label": "/api/status"
+        },
+        {
+          "path": "server/clients-proxy.js",
+          "line": 32,
+          "end_line": 81,
+          "label": "/clients relay"
         }
       ]
     },
@@ -206,8 +212,8 @@
       "sources": [
         {
           "path": "shared/server-select.js",
-          "line": 32,
-          "end_line": 51,
+          "line": 34,
+          "end_line": 54,
           "label": "server choice"
         },
         {
@@ -248,26 +254,26 @@
     {
       "id": "client-server",
       "type": "backend",
-      "label": "Client pages server",
-      "sublabel": "clients/server.js · :8484",
-      "explanation": "Separate Node process that serves clients/ plus the shared server-select script: an index page, byte ranges for the videos, nothing outside those folders and no .ref design files.",
+      "label": "Client pages (sidecar)",
+      "sublabel": "clients/server.js · localhost:8484",
+      "explanation": "Second container in the same Cloud Run instance, reachable only on localhost; the transit server relays /clients/* to it. Serves the client folders (v1, v2, v3) and the shared server-select script, with byte ranges for the videos. Locally it runs as its own process on port 8484.",
       "sources": [
         {
           "path": "clients/server.js",
-          "line": 137,
-          "end_line": 194,
+          "line": 141,
+          "end_line": 205,
           "label": "request handling"
         },
         {
           "path": "clients/server.js",
-          "line": 196,
-          "end_line": 229,
+          "line": 207,
+          "end_line": 240,
           "label": "files + ranges"
         },
         {
           "path": "clients/server.js",
-          "line": 93,
-          "end_line": 110,
+          "line": 97,
+          "end_line": 114,
           "label": "path guard"
         }
       ]
@@ -281,8 +287,8 @@
       "sources": [
         {
           "path": "shared/server-select.js",
-          "line": 32,
-          "end_line": 51,
+          "line": 34,
+          "end_line": 54,
           "label": "server choice"
         },
         {
@@ -297,7 +303,7 @@
       "id": "control-panel",
       "type": "backend",
       "label": "Control panel",
-      "sublabel": "control-panel · 127.0.0.1:8181",
+      "sublabel": "local only · 127.0.0.1:8181",
       "explanation": "Local-only page that starts, stops and restarts the transit server and the client pages server as child processes, polls their health URLs and shows their logs. A port already answered by another process is shown as running elsewhere and left alone.",
       "sources": [
         {
@@ -324,7 +330,7 @@
   "boundaries": [
     {
       "kind": "region",
-      "label": "Node.js process · server/server.js",
+      "label": "transit container · server/server.js",
       "wraps": [
         "subscribers",
         "parsing",
@@ -332,6 +338,19 @@
         "state-engine",
         "ws-hub",
         "http-server"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Cloud Run instance · transitproject",
+      "wraps": [
+        "subscribers",
+        "parsing",
+        "forecasts",
+        "state-engine",
+        "ws-hub",
+        "http-server",
+        "client-server"
       ]
     }
   ],
@@ -441,6 +460,12 @@
       "to": "client-server",
       "label": "start/stop · health",
       "variant": "dashed"
+    },
+    {
+      "id": "relay-clients",
+      "from": "http-server",
+      "to": "client-server",
+      "label": "relays /clients/*"
     }
   ],
   "cards": [
@@ -457,8 +482,8 @@
       "dot": "cyan",
       "title": "Where it runs",
       "items": [
-        "Same code locally (npm start or Docker) and on Cloud Run, port 8282",
-        "Control panel (local only) starts the transit server and the client pages server",
+        "Cloud Run: one service, transit container (:8282, ingress) + client pages sidecar (:8484, localhost)",
+        "Locally the same two servers run as processes; the control panel starts them",
         "Clients pick a server with ?server=local | remote | host:port",
         "Push to main → Cloud Build → Cloud Run service transitproject (europe-west1)"
       ]
